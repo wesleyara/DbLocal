@@ -45,7 +45,7 @@ O DbLocal guarda o schema em memória para a navegação ser rápida. Depois de 
 
 ## Editando a estrutura {#editing-the-structure}
 
-**Structure** (na barra do grid) mostra as colunas, relações e triggers de uma tabela. Numa tabela de uma conexão que não é somente leitura, **Editar estrutura** vira um formulário:
+**Structure** (na barra do grid) mostra as colunas, relações e triggers de uma tabela. **Copiar SQL** copia o script que a cria (`CREATE TABLE`, índices, chaves estrangeiras e, no Postgres, os tipos enum), sem o nome do schema. Ele é remontado a partir do catálogo, então detalhes como restrições `CHECK` não entram; views e tabelas com colunas geradas não têm o botão. Numa tabela de uma conexão que não é somente leitura, **Editar estrutura** vira um formulário:
 
 - **Colunas**: renomear, trocar o tipo (sugestões por banco, qualquer tipo pode ser digitado), NULL e o default, adicionar ou remover. O default é uma expressão SQL: `'texto'` com aspas, `0`, `now()`. A chave primária e as colunas identity ficam como estão.
 - **Índices** e **chaves estrangeiras**: remover um existente ou adicionar um novo (colunas, único; tabela e coluna de destino, `ON DELETE` / `ON UPDATE`).

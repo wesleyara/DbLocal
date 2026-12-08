@@ -2,6 +2,7 @@
 import type { RelationRef, SchemaTable } from '#shared/types/db'
 import type { DbTrigger } from '#shared/types/routines'
 import { alterTableSql, canRebuild, draftFromTable, dropTableSql, scriptOf, validateDraft, type DraftError, type TableDraft } from '#shared/ddl'
+import { enumTypesSql, tableDdl } from '#shared/dump-sql'
 import { tablePath } from '#shared/nav-url'
 import { useDdlRunner } from '~/composables/useDdlRunner'
 import { useToast } from '~/composables/useToast'
@@ -39,6 +40,16 @@ const dialect = computed(() => schemaStore.snapshot?.dialect ?? 'postgres')
 const editing = ref(false)
 const draft = ref<TableDraft>(draftFromTable(props.table))
 const dropping = ref(false)
+
+// The script is rebuilt from the catalogue, which has no expression for computed columns.
+const copyable = computed(() => props.table.kind === 'table' && canRebuild(props.table))
+
+async function copyCreateSql(): Promise<void> {
+  const { create, foreignKeys } = tableDdl(dialect.value, props.table)
+  const types = dialect.value === 'postgres' ? enumTypesSql([props.table]) : []
+  await navigator.clipboard.writeText([...types, ...create, ...foreignKeys].join('\n'))
+  toast.push({ kind: 'success', title: t('structure.sqlCopied') })
+}
 
 function startEditing(): void {
   draft.value = draftFromTable(props.table)
@@ -107,7 +118,7 @@ async function confirm(sql: string): Promise<void> {
     </template>
     <TableStructure v-else :table="table" :outgoing="outgoing" :incoming="incoming" :triggers="triggers" @open-trigger="(tr) => emit('openTrigger', tr)" />
 
-    <template v-if="editable" #footer>
+    <template v-if="editable || copyable" #footer>
       <template v-if="editing">
         <UiButton variant="danger" class="mr-auto" :disabled="runner.running.value" data-drop-table @click="requestDrop">
           <Icon name="lucide:trash-2" class="size-3.5" />{{ t('structure.dropTable') }}
@@ -118,9 +129,14 @@ async function confirm(sql: string): Promise<void> {
           {{ t('structure.review') }}
         </UiButton>
       </template>
-      <UiButton v-else data-edit-structure @click="startEditing">
-        <Icon name="lucide:pencil" class="size-3.5" />{{ t('structure.edit') }}
-      </UiButton>
+      <template v-else>
+        <UiButton v-if="copyable" data-copy-create-sql @click="copyCreateSql">
+          <Icon name="lucide:copy" class="size-3.5" />{{ t('structure.copySql') }}
+        </UiButton>
+        <UiButton v-if="editable" data-edit-structure @click="startEditing">
+          <Icon name="lucide:pencil" class="size-3.5" />{{ t('structure.edit') }}
+        </UiButton>
+      </template>
     </template>
   </UiDialog>
 

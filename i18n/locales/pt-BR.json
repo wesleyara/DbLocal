@@ -571,6 +571,8 @@
     "upsertWarning": "O upsert sobrescreve as linhas cuja {key} já está na tabela com os valores do arquivo."
   },
   "structure": {
+    "copySql": "Copiar SQL",
+    "sqlCopied": "SQL copiado",
     "edit": "Editar estrutura",
     "editTitle": "Editar {table}",
     "tableName": "Nome da tabela",

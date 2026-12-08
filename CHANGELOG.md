@@ -4,6 +4,11 @@ All notable changes to DbLocal. The project follows [semantic versioning](https:
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-08
+
+### Added
+- **structure:** copy the CREATE TABLE SQL of a table
+
 ## [1.0.5] - 2026-11-16
 
 ### Added

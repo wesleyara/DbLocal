@@ -571,6 +571,8 @@
     "upsertWarning": "Upsert overwrites the rows whose {key} is already in the table with the file's values."
   },
   "structure": {
+    "copySql": "Copy SQL",
+    "sqlCopied": "SQL copied",
     "edit": "Edit structure",
     "editTitle": "Edit {table}",
     "tableName": "Table name",

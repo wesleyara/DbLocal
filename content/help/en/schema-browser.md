@@ -45,7 +45,7 @@ DbLocal keeps the schema in memory so that browsing is fast. After you change th
 
 ## Editing the structure {#editing-the-structure}
 
-**Structure** (in the grid toolbar) shows the columns, relations and triggers of a table. On a table of a connection that is not read-only, **Edit structure** turns it into a form:
+**Structure** (in the grid toolbar) shows the columns, relations and triggers of a table. **Copy SQL** copies the script that creates it (`CREATE TABLE`, indexes, foreign keys and, on Postgres, its enum types), without the schema name. It is rebuilt from the catalogue, so details such as `CHECK` constraints are not included; views and tables with generated columns have no button. On a table of a connection that is not read-only, **Edit structure** turns it into a form:
 
 - **Columns**: rename, change the type (suggestions per database, any type can be typed), NULL and the default, add or remove. The default is an SQL expression: `'text'` with quotes, `0`, `now()`. The primary key and identity columns are kept as they are.
 - **Indexes** and **foreign keys**: remove an existing one or add a new one (columns, unique; target table and column, `ON DELETE` / `ON UPDATE`).

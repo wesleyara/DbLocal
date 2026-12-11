@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConnectionView } from '#shared/types/connection'
 import type { ExplainResponse } from '#shared/types/explain'
-import type { QueryResponse, StatementResult } from '#shared/types/query'
+import type { StatementResult } from '#shared/types/query'
 import type { SavedQuery } from '#shared/types/saved-queries'
 import { resultColumn } from '#shared/result-columns'
 import { hasDanger } from '#shared/sql-risk'
@@ -27,6 +27,7 @@ const { number } = useFormat()
 const toast = useToast()
 const store = useSchemaStore()
 const queries = useQueriesStore()
+const queryTabs = useQueryTabs()
 queries.hydrate()
 const draft = queries.ensure(qid)
 const sqlHistory = useSqlHistory(id)
@@ -47,13 +48,16 @@ const sidePanel = ref<InstanceType<typeof QuerySidePanel> | null>(null)
 const showPanel = ref(true)
 
 // ---- running -----------------------------------------------------------------------------------
-const result = ref<QueryResponse | null>(null)
-const running = ref(false)
-const queryId = ref<string | null>(null)
-const failure = ref<string | null>(null)
-const errorLine = ref<number | null>(null)
-const activeTab = ref<number | 'plan'>(0)
-const lastRun = ref<{ sql: string; limit: number } | null>(null)
+// The run state outlives this page: leaving the tab and coming back (or a statement finishing while
+// it is out of sight) keeps the results, plan, errors and the selected result tab.
+const run = queries.runState(qid)
+const result = toRef(run, 'result')
+const running = toRef(run, 'running')
+const queryId = toRef(run, 'queryId')
+const failure = toRef(run, 'failure')
+const errorLine = toRef(run, 'errorLine')
+const activeTab = toRef(run, 'activeTab')
+const lastRun = toRef(run, 'lastRun')
 const pendingConfirm = ref<{ sql: string; kinds: string[] } | null>(null)
 /** SQL waiting for the "Alert before run" confirmation. */
 const alertSql = ref<string | null>(null)
@@ -133,10 +137,12 @@ const runAll = () => request(draft.sql)
 const pendingStore = usePendingStore()
 const workspace = useWorkspaceStore()
 const tabId = computed(() => workspace.active?.id ?? '_')
+// A tab is dirty with pending result edits, or when a named (saved) query differs from what is saved:
+// closing it then asks first.
 watch(
-  () => pendingStore.count(tabId.value),
-  (n) => {
-    if (workspace.active) workspace.setDirty(workspace.active.id, n > 0)
+  () => pendingStore.count(tabId.value) > 0 || queries.isModified(draft),
+  (dirty) => {
+    if (workspace.active) workspace.setDirty(workspace.active.id, dirty)
   },
   { immediate: true },
 )
@@ -154,9 +160,9 @@ watch(
 )
 
 // ---- explain -----------------------------------------------------------------------------------
-const plan = ref<ExplainResponse | null>(null)
+const plan = toRef(run, 'plan')
 const explaining = ref(false)
-const planView = ref<'tree' | 'raw'>('tree')
+const planView = toRef(run, 'planView')
 const confirmAnalyze = ref(false)
 
 async function explain(analyze: boolean): Promise<void> {
@@ -245,16 +251,26 @@ async function confirmSave(): Promise<void> {
   void sidePanel.value?.refresh()
 }
 
-async function openFromPanel(p: { sql: string; savedId?: string; name?: string }, run = false): Promise<void> {
-  // A saved query or history entry opens in the current tab when it is empty, otherwise in a new one.
-  // With `run`, the statement executes in the tab where it ends up, so its result is the one on screen.
-  if (!draft.sql.trim()) {
-    Object.assign(draft, { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null })
-    if (run) void runCurrent(p.sql)
+async function openFromPanel(p: { sql: string; savedId?: string; name?: string }, runIt = false): Promise<void> {
+  // A saved query lives in one tab: this one when it is already bound to it, else the tab that holds
+  // it, so saving always updates the query that exists. Otherwise it opens in the current tab when
+  // that is empty, or in a new one. With `runIt` the statement executes in the tab where it ends up,
+  // so its result is the one on screen.
+  if (p.savedId) {
+    if (draft.savedId === p.savedId) {
+      if (runIt) void runCurrent(draft.sql)
+      return
+    }
+    const open = queryTabs.tabOfSaved(id, p.savedId)
+    if (open) return queryTabs.focusTab(open, runIt)
+  }
+  const init = { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null }
+  if (!draft.sql.trim() && !draft.savedId) {
+    Object.assign(draft, init)
+    if (runIt) void runCurrent(p.sql)
     return
   }
-  const newId = queries.create({ sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null })
-  await navigateTo({ path: `/c/${id}/${encodeURIComponent(schemaName)}/q/${newId}`, query: run ? { run: '1' } : undefined })
+  await queryTabs.openDraft(id, schemaName, init, runIt)
 }
 
 // A tab opened by "Run again" runs its statement once it is mounted, then drops the flag from the URL.
@@ -458,7 +474,7 @@ const timeoutText = computed({
       :connection-id="id"
       :active-saved-id="draft.savedId"
       @open="openFromPanel"
-      @rerun="(sql) => openFromPanel({ sql }, true)"
+      @rerun="(payload) => openFromPanel(payload, true)"
     />
 
     <UiDialog :open="!!pendingConfirm" :title="t('query.confirmTitle')" :description="t('query.confirmProd')" @update:open="(v) => !v && (pendingConfirm = null)">

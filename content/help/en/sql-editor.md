@@ -8,7 +8,7 @@ related: [data-grid, editing]
 
 # SQL editor
 
-**New query** in the top bar opens an editor tab bound to the current connection and schema. The text is kept as you type, so a reload loses nothing.
+**New query** in the top bar opens an editor tab bound to the current connection and schema. The text is kept as you type, so a reload loses nothing, and so are the results of the last run: leave the tab and come back and they are still there (they are kept in memory, so a reload clears them).
 
 ![The SQL editor with a result](/help/shots/sql-editor-{theme}.png)
 
@@ -58,9 +58,11 @@ A result can be edited in place, like the table view, when it reads a single tab
 
 Columns of any result can be resized by dragging the edge of their header. The width lasts until the query is run with different SQL.
 
+The header menu (right-click) also sorts, pins, hides and reorders columns of a result; hidden columns can be brought back with **Show all** in the bar above the grid. Sorting applies to the rows already loaded and does not change the SQL.
+
 ## Saved queries and history
 
-⌘/Ctrl+S saves the query (it asks for a name the first time). The side panel has **Saved** (open, view in full, rename, delete, copy, run) and **History**: every execution with duration, rows and status, searchable and filterable. Clear it any time or choose how many entries to keep. The same history is available from any table: the **History** button next to **Structure** lists it, filtered to that table by default, and can run an entry again in the editor.
+⌘/Ctrl+S saves the query (it asks for a name the first time). A saved query lives in one tab: opening or running it from the side panel goes to the tab that already holds it, or fills the current tab when it is empty, or opens a new tab; saving there updates that query instead of creating another. The side panel has **Saved** (open, view in full, rename, delete, copy, run) and **History**: every execution with duration, rows and status, searchable and filterable. Clear it any time or choose how many entries to keep. The same history is available from any table: the **History** button next to **Structure** lists it, filtered to that table by default, and can run an entry again in the editor.
 
 ## Explain and export
 

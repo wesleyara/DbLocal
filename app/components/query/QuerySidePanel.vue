@@ -5,7 +5,7 @@ const props = defineProps<{ connectionId: string; activeSavedId: string | null }
 const emit = defineEmits<{
   /** Open in a tab (a saved query keeps its id and name). */
   open: [payload: { sql: string; savedId?: string; name?: string }]
-  rerun: [sql: string]
+  rerun: [payload: { sql: string; savedId?: string; name?: string }]
 }>()
 const { t } = useI18n()
 const { date } = useFormat()
@@ -162,7 +162,7 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
               @click="toggle(q.id)"
             />
             <UiIconButton icon="lucide:maximize-2" :label="t('query.viewFull')" size="sm" data-view-full @click="full = { title: q.name, sql: q.sql, savedId: q.id }" />
-            <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', q.sql)" />
+            <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" data-rerun @click="emit('rerun', { sql: q.sql, savedId: q.id, name: q.name })" />
             <UiIconButton icon="lucide:pencil" :label="t('query.rename')" size="sm" @click="startRename(q)" />
             <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" @click="copy(q.sql)" />
             <UiIconButton icon="lucide:trash-2" :label="t('common.delete')" size="sm" @click="removeSaved(q)" />
@@ -216,7 +216,7 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
                 @click="toggle(String(h.id))"
               />
               <UiIconButton icon="lucide:maximize-2" :label="t('query.viewFull')" size="sm" data-view-full @click="full = { title: date(h.executedAt), sql: h.sql }" />
-              <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', h.sql)" />
+              <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', { sql: h.sql })" />
               <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" @click="copy(h.sql)" />
             </div>
           </li>

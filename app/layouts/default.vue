@@ -34,6 +34,7 @@ useHead({
 // ---- workspace tabs: the route is the source of truth, the store follows it --------------------
 const workspace = useWorkspaceStore()
 const queries = useQueriesStore()
+const queryTabs = useQueryTabs()
 const bar = ref<{ goBack: () => void; goForward: () => void; requestClose: (tab: never) => void } | null>(null)
 const mounted = ref(false)
 
@@ -77,8 +78,7 @@ function newQuery() {
   const id = connectionId.value
   const name = schema.value
   if (!id || !name) return
-  const qid = queries.create()
-  void navigateTo(`/c/${id}/${encodeURIComponent(name)}/q/${qid}`)
+  void queryTabs.openDraft(id, name)
 }
 
 /** The diagram is one tab per schema: an open one is reused. */
@@ -152,6 +152,11 @@ function openNotes() {
 onMounted(() => {
   workspace.hydrate()
   queries.hydrate()
+  // Restored tabs are clean, except a named query whose text differs from the saved one (drafts are kept).
+  for (const tab of workspace.tabs) {
+    const qid = tab.type === 'query' ? /\/q\/([^/?]+)/.exec(tab.path.split('?')[0]!)?.[1] : undefined
+    if (qid && queries.isModified(queries.drafts[qid])) workspace.setDirty(tab.id, true)
+  }
   tour.hydrate()
   mounted.value = true
   syncWorkspace()

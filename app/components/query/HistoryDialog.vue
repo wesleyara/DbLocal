@@ -7,7 +7,7 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const { date } = useFormat()
 const toast = useToast()
-const queries = useQueriesStore()
+const queryTabs = useQueryTabs()
 
 const PAGE = 50
 const history = ref<HistoryPage>({ entries: [], total: 0 })
@@ -40,12 +40,8 @@ watch([search, status, onlyTable], () => open.value && void load())
 const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'danger' : 'warning')
 
 function toEditor(sql: string, run: boolean) {
-  const qid = queries.create({ sql })
   open.value = false
-  void navigateTo({
-    path: `/c/${props.connectionId}/${encodeURIComponent(props.schema)}/q/${qid}`,
-    query: run ? { run: '1' } : undefined,
-  })
+  void queryTabs.openDraft(props.connectionId, props.schema, { sql }, run)
 }
 
 async function copy(sql: string) {

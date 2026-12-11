@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { DEFAULT_QUERY_LIMIT, DEFAULT_QUERY_TIMEOUT_MS } from '#shared/types/query'
+import type { ExplainResponse } from '#shared/types/explain'
+import { DEFAULT_QUERY_LIMIT, DEFAULT_QUERY_TIMEOUT_MS, type QueryResponse } from '#shared/types/query'
 
 export interface QueryDraft {
   sql: string
@@ -9,6 +10,26 @@ export interface QueryDraft {
   /** SQL as last saved, to tell whether the tab has unsaved changes. */
   savedSql: string | null
 }
+
+/**
+ * What a tab last ran: results, plan, errors and the selected result tab. Kept in memory per draft
+ * (never in localStorage: results can be large), so leaving the page and coming back shows it again,
+ * and a statement that finishes while the tab is out of sight still lands here.
+ */
+export interface QueryRunState {
+  result: QueryResponse | null
+  plan: ExplainResponse | null
+  failure: string | null
+  errorLine: number | null
+  activeTab: number | 'plan'
+  planView: 'tree' | 'raw'
+  lastRun: { sql: string; limit: number } | null
+  running: boolean
+  queryId: string | null
+}
+
+/** Run states kept at once; the least recently used one is dropped past this. */
+const MAX_RUN_STATES = 30
 
 const KEY = 'dblocal-queries'
 const SETTINGS_KEY = 'dblocal-query-settings'
@@ -31,6 +52,38 @@ export const useQueriesStore = defineStore('queries', () => {
   /** Ghost text from the connection's history while typing (zsh-autosuggestions style). */
   const historySuggestions = ref(true)
   let hydrated = false
+  const runs = new Map<string, QueryRunState>()
+
+  /** The run state of a draft (created on first use). Shallow: result rows are not made reactive one by one. */
+  function runState(id: string): QueryRunState {
+    let state = runs.get(id)
+    if (state) runs.delete(id)
+    else {
+      state = shallowReactive<QueryRunState>({
+        result: null,
+        plan: null,
+        failure: null,
+        errorLine: null,
+        activeTab: 0,
+        planView: 'tree',
+        lastRun: null,
+        running: false,
+        queryId: null,
+      })
+    }
+    runs.set(id, state)
+    for (const [key, value] of runs) {
+      if (runs.size <= MAX_RUN_STATES) break
+      if (!value.running && key !== id) runs.delete(key)
+    }
+    return state
+  }
+
+  /** The draft already bound to a saved query, if any (several tabs on one query are not wanted). */
+  function findBySaved(savedId: string): string | null {
+    hydrate()
+    return Object.keys(drafts.value).find((k) => drafts.value[k]!.savedId === savedId) ?? null
+  }
 
   function hydrate(): void {
     if (hydrated) return
@@ -92,9 +145,10 @@ export const useQueriesStore = defineStore('queries', () => {
   function remove(id: string): void {
     const { [id]: _gone, ...rest } = drafts.value
     drafts.value = rest
+    runs.delete(id)
   }
 
   const isModified = (d: QueryDraft | undefined): boolean => !!d && d.savedId !== null && d.sql !== d.savedSql
 
-  return { drafts, limit, timeoutMs, alertBeforeRun, historySuggestions, hydrate, create, ensure, remove, isModified }
+  return { drafts, limit, timeoutMs, alertBeforeRun, historySuggestions, hydrate, create, ensure, remove, isModified, runState, findBySaved }
 })

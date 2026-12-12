@@ -4,6 +4,22 @@ All notable changes to DbLocal. The project follows [semantic versioning](https:
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-12
+
+### Added
+- **schema:** compare two schemas and script the differences
+- **grid:** generate fake rows for a table
+- **query:** draw query results as bar, line and pie charts
+- **query:** add named :param parameters to the SQL editor and grid SQL bar
+- **grid:** add a large JSON viewer and editor with text and tree tabs
+
+### Fixed
+- **query:** stop Tab from taking history suggestions and hide them mid-statement
+- **query:** bind saved queries to their tab, keep run state per tab and make result header actions work
+
+### Changed
+- **ui:** group secondary actions into menus
+
 ## [1.0.6] - 2026-12-08
 
 ### Added

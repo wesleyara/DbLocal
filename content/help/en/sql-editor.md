@@ -71,6 +71,16 @@ Columns of any result can be resized by dragging the edge of their header. The w
 
 The header menu (right-click) also sorts, pins, hides and reorders columns of a result; hidden columns can be brought back with **Show all** in the bar above the grid. Sorting applies to the rows already loaded and does not change the SQL.
 
+## Charts {#charts}
+
+When a result has a numeric column, the status bar under it shows **Grid | Chart**. The chart is drawn by DbLocal itself (no external library) and follows the theme.
+
+- **Type**: bars, lines or pie. The first choices are automatic: the first non-numeric column on X, the numeric columns as series, lines when X holds dates.
+- **X** is one column (or the row number). Dates are sorted by time; text keeps the order of the query. Repeated X values are summed, so `select status, count(*) ... group by status` and a raw list both work.
+- **Series**: one or more numeric columns (a pie uses one). Values that are not numbers are left out and the chart says how many.
+- Hover shows the values of a category. The `⋯` of the chart row exports **PNG** or **SVG**, or goes back to the automatic choices.
+- Saving the query keeps the chart: opening the saved query again shows it as a chart after it runs.
+
 ## Saved queries and history
 
 ⌘/Ctrl+S saves the query (it asks for a name the first time). A saved query lives in one tab: opening or running it from the side panel goes to the tab that already holds it, or fills the current tab when it is empty, or opens a new tab; saving there updates that query instead of creating another. The side panel opens with the panel icon at the right of the toolbar (it starts closed and remembers how you left it). It has **Saved** (open, view in full, rename, delete, copy, run) and **History**: every execution with duration, rows and status, searchable and filterable. Clear it any time or choose how many entries to keep. The same history is available from any table: the **History** button next to **Structure** lists it, filtered to that table by default, and can run an entry again in the editor.

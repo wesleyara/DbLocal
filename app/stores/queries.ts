@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import type { ExplainResponse } from '#shared/types/explain'
 import { DEFAULT_QUERY_LIMIT, DEFAULT_QUERY_TIMEOUT_MS, type QueryResponse } from '#shared/types/query'
 import type { ParamField } from '#shared/sql-params'
+import type { ChartConfig } from '#shared/chart'
 
 export type { ParamField }
 
@@ -14,6 +15,10 @@ export interface QueryDraft {
   savedSql: string | null
   /** Values of the `:name` parameters, by name; kept after the name leaves the SQL. */
   params?: Record<string, ParamField>
+  /** The result is shown as a grid (default) or as a chart. */
+  view?: 'grid' | 'chart'
+  /** Chart settings; null or absent uses the automatic ones. */
+  chart?: ChartConfig | null
 }
 
 /**

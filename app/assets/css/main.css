@@ -33,6 +33,16 @@
   --env-staging: #fbbf24;
   --env-prod: #f87171;
 
+  /* Chart series, in order (shared/chart.ts SERIES_COLOURS). */
+  --chart-1: #6d8bff;
+  --chart-2: #4ade80;
+  --chart-3: #fbbf24;
+  --chart-4: #f472b6;
+  --chart-5: #22d3ee;
+  --chart-6: #fb923c;
+  --chart-7: #a78bfa;
+  --chart-8: #a3e635;
+
   color-scheme: dark;
 }
 
@@ -66,6 +76,15 @@
   --env-local: #15803d;
   --env-staging: #b45309;
   --env-prod: #dc2626;
+
+  --chart-1: #3b5bdb;
+  --chart-2: #15803d;
+  --chart-3: #b45309;
+  --chart-4: #be185d;
+  --chart-5: #0e7490;
+  --chart-6: #c2410c;
+  --chart-7: #6d28d9;
+  --chart-8: #4d7c0f;
 
   color-scheme: light;
 }

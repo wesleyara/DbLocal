@@ -1013,6 +1013,10 @@
         "import": {
           "title": "Importing a file",
           "text": "Columns are matched by name. Each record is checked like a typed value; with “Insert or update” a record whose key already exists updates that row."
+        },
+        "json": {
+          "title": "JSON viewer",
+          "text": "Text edits the document with folding and validation; Tree browses it and copies a value or its path ($.a.b[0]). Format and copy are in the ⋯ menu."
         }
       },
       "sql": {
@@ -1320,5 +1324,26 @@
       "wrongPassword": "Wrong password for this backup.",
       "notBackup": "This file is not a DbLocal workspace backup."
     }
+  },
+  "json": {
+    "openViewer": "Open viewer",
+    "view": "View",
+    "text": "Text",
+    "tree": "Tree",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "more": "More",
+    "format": "Format",
+    "copy": "Copy",
+    "copyMinified": "Copy minified",
+    "copied": "Copied",
+    "pathCopied": "Path copied",
+    "copyValue": "value",
+    "copyPath": "path",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "showMore": "Show more ({shown} of {total})",
+    "errorAt": "Line {line}, column {column}",
+    "invalidTree": "The text is not valid JSON. Fix it in the Text tab to see the tree."
   }
 }

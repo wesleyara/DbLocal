@@ -6,6 +6,7 @@ import { suggest, type SuggestionKind } from '#shared/sql-completion'
 import { snippetPreview } from '#shared/sql-snippets'
 import { splitStatements, statementAt, statementPrefix, type SqlDialect } from '#shared/sql-split'
 import type { RelationGraph, SchemaSnapshot } from '#shared/types/db'
+import { followTheme, loadMonaco, monacoTheme } from './monaco'
 
 const model = defineModel<string>({ required: true })
 const props = defineProps<{
@@ -34,61 +35,9 @@ let monaco: typeof Monaco | null = null
 let editor: Monaco.editor.IStandaloneCodeEditor | null = null
 let completion: Monaco.IDisposable | null = null
 let inline: Monaco.IDisposable | null = null
-let observer: MutationObserver | null = null
+let stopTheme: (() => void) | null = null
 let applying = false
 let autoSelection = false
-
-/** Any CSS colour as `#rrggbb`: Monaco themes only take hex, the tokens may be oklch. */
-function hex(token: string, fallback: string): string {
-  try {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue(token).trim()
-    if (!raw) return fallback
-    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-    if (!ctx) return fallback
-    ctx.clearRect(0, 0, 1, 1)
-    ctx.fillStyle = raw
-    ctx.fillRect(0, 0, 1, 1)
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
-    return `#${[r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, '0')).join('')}`
-  } catch {
-    return fallback
-  }
-}
-
-function defineTheme(): string {
-  const m = monaco!
-  const dark = document.documentElement.dataset.theme !== 'light' &&
-    (document.documentElement.dataset.theme === 'dark' || matchMedia('(prefers-color-scheme: dark)').matches)
-  const bg = hex('--bg', dark ? '#09090b' : '#ffffff')
-  const fg = hex('--fg', dark ? '#fafafa' : '#18181b')
-  const muted = hex('--fg-subtle', '#71717a')
-  const accent = hex('--accent', '#6d5ce8')
-  const border = hex('--border', '#3f3f46')
-  const surface = hex('--surface', bg)
-  m.editor.defineTheme('dblocal', {
-    base: dark ? 'vs-dark' : 'vs',
-    inherit: true,
-    rules: [
-      { token: 'keyword', foreground: accent.slice(1) },
-      { token: 'comment', foreground: muted.slice(1), fontStyle: 'italic' },
-      { token: 'string', foreground: hex('--type-string', '#16a34a').slice(1) },
-      { token: 'number', foreground: hex('--type-number', '#d97706').slice(1) },
-    ],
-    colors: {
-      'editor.background': bg,
-      'editor.foreground': fg,
-      'editorLineNumber.foreground': muted,
-      'editorLineNumber.activeForeground': fg,
-      'editor.lineHighlightBackground': surface,
-      'editorWidget.background': surface,
-      'editorSuggestWidget.background': surface,
-      'editorSuggestWidget.border': border,
-      'editor.selectionBackground': `${accent}55`,
-      'editorCursor.foreground': accent,
-    },
-  })
-  return 'dblocal'
-}
 
 const KIND_MAP: Record<SuggestionKind, keyof typeof Monaco.languages.CompletionItemKind> = {
   table: 'Class',
@@ -100,19 +49,15 @@ const KIND_MAP: Record<SuggestionKind, keyof typeof Monaco.languages.CompletionI
 }
 
 async function setup(): Promise<void> {
-  const [api, EditorWorker] = await Promise.all([
-    import('monaco-editor/editor/editor.main'),
-    import('monaco-editor/editor/editor.worker?worker'),
-  ])
+  const api = await loadMonaco()
   if (!host.value) return
-  monaco = api as unknown as typeof Monaco
-  ;(self as unknown as { MonacoEnvironment: object }).MonacoEnvironment = { getWorker: () => new EditorWorker.default() }
+  monaco = api
 
   const language = props.dialect === 'postgres' ? 'pgsql' : props.dialect === 'mysql' ? 'mysql' : 'sql'
   editor = monaco.editor.create(host.value, {
     value: model.value,
     language,
-    theme: defineTheme(),
+    theme: monacoTheme(monaco),
     fontFamily: "'JetBrains Mono', ui-monospace, monospace",
     fontSize: 13,
     minimap: { enabled: false },
@@ -209,8 +154,7 @@ async function setup(): Promise<void> {
     disposeInlineCompletions() {},
   })
 
-  observer = new MutationObserver(() => monaco?.editor.setTheme(defineTheme()))
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] })
+  stopTheme = followTheme(monaco)
   ready.value = true
   markError()
 }
@@ -267,7 +211,7 @@ defineExpose({ format, focus: () => editor?.focus(), currentSql })
 
 onMounted(() => void setup())
 onBeforeUnmount(() => {
-  observer?.disconnect()
+  stopTheme?.()
   completion?.dispose()
   inline?.dispose()
   editor?.dispose()

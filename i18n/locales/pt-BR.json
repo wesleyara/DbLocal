@@ -1013,6 +1013,10 @@
         "import": {
           "title": "Importar um arquivo",
           "text": "As colunas são ligadas pelo nome. Cada registro é verificado como um valor digitado; com “Inserir ou atualizar”, um registro cuja chave já existe atualiza essa linha."
+        },
+        "json": {
+          "title": "Visualizador de JSON",
+          "text": "Texto edita o documento com folding e validação; Árvore navega por ele e copia um valor ou seu caminho ($.a.b[0]). Formatar e copiar ficam no menu ⋯."
         }
       },
       "sql": {
@@ -1320,5 +1324,26 @@
       "wrongPassword": "Senha errada para este backup.",
       "notBackup": "Este arquivo não é um backup de workspace do DbLocal."
     }
+  },
+  "json": {
+    "openViewer": "Abrir visualizador",
+    "view": "Visualização",
+    "text": "Texto",
+    "tree": "Árvore",
+    "fullscreen": "Tela cheia",
+    "exitFullscreen": "Sair da tela cheia",
+    "more": "Mais",
+    "format": "Formatar",
+    "copy": "Copiar",
+    "copyMinified": "Copiar compactado",
+    "copied": "Copiado",
+    "pathCopied": "Caminho copiado",
+    "copyValue": "valor",
+    "copyPath": "caminho",
+    "collapse": "Recolher",
+    "expand": "Expandir",
+    "showMore": "Mostrar mais ({shown} de {total})",
+    "errorAt": "Linha {line}, coluna {column}",
+    "invalidTree": "O texto não é um JSON válido. Corrija na aba Texto para ver a árvore."
   }
 }

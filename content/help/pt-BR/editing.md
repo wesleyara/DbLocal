@@ -22,6 +22,16 @@ Clique com o botão direito numa célula para abrir o menu dela, agrupado em cop
 
 Uma célula alterada fica destacada, e passar o mouse mostra o valor que ela tinha antes. Voltar a célula ao valor original remove a alteração.
 
+## Valores JSON {#json}
+
+Colunas JSON e array abrem num diálogo grande: duplo clique na célula, **Enter**, **Abrir visualizador** no menu da célula, ou o ícone de expandir que aparece ao passar o mouse na célula (ou no campo do painel do registro). Arraste o canto inferior direito para redimensionar, ou use o ícone de tela cheia.
+
+- **Texto** é um editor de código: folding, pares de colchetes e validação enquanto você digita. Quando o JSON não é válido, o erro diz onde (clique para ir até lá) e **Aplicar** fica desligado.
+- **Árvore** mostra o documento como ele está agora, com os tipos em cores. Passe o mouse num nó para copiar o valor ou o caminho (`$.items[0].name`). Arrays e objetos grandes listam os filhos de 200 em 200.
+- **Formatar** (⇧⌥F) e **Copiar** / **Copiar compactado** ficam no menu **⋯**.
+
+Em tabelas só leitura, views, conexões só leitura e resultados SQL o mesmo diálogo abre sem **Aplicar**: dá para ler, formatar e copiar.
+
 ## Adicionando e excluindo linhas
 
 **Adicionar registro** coloca uma linha nova no topo do grid. Colunas que você não tocar usam o default do banco, mostrado como `DEFAULT`. No painel de registro, **Criar** numa relação *Has many* abre a tabela filha com uma linha nova cuja chave estrangeira já aponta para o registro.

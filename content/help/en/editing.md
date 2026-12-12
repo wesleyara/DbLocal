@@ -22,6 +22,16 @@ Right-click a cell for its menu, grouped as copy and filter, open and edit (**Se
 
 A changed cell is tinted, and hovering it shows the value it had before. Setting a cell back to its original value removes the change.
 
+## JSON values {#json}
+
+JSON and array columns open in a large dialog: double-click the cell, press **Enter**, pick **Open viewer** in the cell menu, or click the expand icon that shows when you hover the cell (or the field in the record panel). Drag the bottom-right corner to resize it, or use the full-screen icon.
+
+- **Text** is a code editor: folding, bracket matching and validation as you type. When the JSON is not valid, the error says where (click it to jump there) and **Apply** stays off.
+- **Tree** shows the document as you are writing it, with types in colour. Hover a node to copy its value or its path (`$.items[0].name`). Large arrays and objects list their children 200 at a time.
+- **Format** (⇧⌥F) and **Copy** / **Copy minified** are in the **⋯** menu.
+
+On read-only tables, views, read-only connections and SQL results the same dialog opens without **Apply**: you can read, format and copy.
+
 ## Adding and deleting rows
 
 **Add record** puts a new row at the top of the grid. Columns you leave alone take their database default, shown as `DEFAULT`. From a record panel, **Create** on a *Has many* relation opens the child table with a new row whose foreign key already points at the record.

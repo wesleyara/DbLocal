@@ -71,6 +71,16 @@ As colunas de qualquer resultado podem ser redimensionadas arrastando a borda do
 
 O menu do cabeçalho (botão direito) também ordena, fixa, oculta e reordena as colunas de um resultado; as ocultas voltam com **Mostrar todas** na barra acima do grid. A ordenação vale para as linhas já carregadas e não altera o SQL.
 
+## Gráficos {#charts}
+
+Quando o resultado tem uma coluna numérica, a barra de status abaixo dele mostra **Grade | Gráfico**. O gráfico é desenhado pelo próprio DbLocal (sem biblioteca externa) e segue o tema.
+
+- **Tipo**: barras, linhas ou pizza. As primeiras escolhas são automáticas: a primeira coluna não numérica no X, as colunas numéricas como séries, linhas quando o X tem datas.
+- **X** é uma coluna (ou o número da linha). Datas são ordenadas pelo tempo; texto mantém a ordem da query. Valores repetidos de X são somados, então `select status, count(*) ... group by status` e uma lista crua funcionam.
+- **Séries**: uma ou mais colunas numéricas (a pizza usa uma). Valores que não são números ficam de fora e o gráfico diz quantos.
+- O hover mostra os valores de uma categoria. O `⋯` da linha do gráfico exporta **PNG** ou **SVG**, ou volta às escolhas automáticas.
+- Salvar a query guarda o gráfico: abrir a query salva de novo mostra o gráfico depois de executar.
+
 ## Queries salvas e histórico
 
 ⌘/Ctrl+S salva a query (pede um nome na primeira vez). Uma query salva vive numa só aba: abrir ou executar pelo painel lateral leva à aba que já a contém, ou preenche a aba atual se estiver vazia, ou abre uma aba nova; salvar ali atualiza essa query em vez de criar outra. O painel lateral abre pelo ícone de painel à direita da barra (começa fechado e lembra como você o deixou). Ele tem **Salvas** (abrir, ver completo, renomear, excluir, copiar, executar) e **Histórico**: cada execução com duração, linhas e status, com busca e filtro. Limpe quando quiser ou escolha quantas entradas manter. O mesmo histórico está em qualquer tabela: o botão **Histórico** ao lado de **Estrutura** o lista, filtrado pela tabela por padrão, e permite executar uma entrada de novo no editor.

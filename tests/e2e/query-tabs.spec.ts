@@ -188,3 +188,35 @@ test('a :name parameter gets a field that is focused when empty and reused by Ru
   await expect(page.locator('[data-param="id"] [data-param-value]')).toHaveValue('2')
   await expect(page.locator('[data-results]')).toContainText('b@x.io')
 })
+
+test('a result is drawn as a chart, and a saved query reopens as that chart', async ({ page }) => {
+  const name = `Chart ${Date.now()}`
+  await openEditor(page)
+  await type(page, 'select email, id * 10 as score from users')
+  await page.locator('[data-run]').click()
+  await expect(page.locator('[data-status-bar]')).toContainText('3 rows')
+
+  await page.locator('[data-view-toggle] [data-view="chart"]').click()
+  await expect(page.locator('[data-chart-svg]')).toBeVisible()
+  await expect(page.locator('[data-chart-bar]')).toHaveCount(3)
+  await page.locator('[data-chart-bar]').first().hover()
+  await expect(page.locator('[data-chart-tooltip]')).toContainText('a@x.io')
+
+  await page.locator('[data-chart-type="pie"]').click()
+  await expect(page.locator('[data-chart-slice]')).toHaveCount(3)
+
+  await page.locator('[data-save]').click()
+  await page.getByRole('textbox', { name: 'Name' }).fill(name)
+  await page.locator('[data-confirm-save]').click()
+  await expect(page.locator('h1')).toContainText(name)
+
+  // A fresh tab opens the saved query in place; after it runs, the pie is back.
+  await openEditor(page)
+  await page.locator('[data-saved-query]', { hasText: name }).locator('[data-rerun]').click()
+  await expect(page.locator('[data-chart-slice]')).toHaveCount(3)
+  await expect(page.locator('[data-chart-type="pie"]')).toHaveAttribute('aria-checked', 'true')
+
+  // Back to the grid.
+  await page.locator('[data-view-toggle] [data-view="grid"]').click()
+  await expect(page.locator('[data-chart-svg]')).toHaveCount(0)
+})

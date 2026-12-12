@@ -753,6 +753,35 @@
         "null": "null"
       }
     },
+    "chart": {
+      "view": "Show the result as",
+      "views": {
+        "grid": "Grid",
+        "chart": "Chart"
+      },
+      "type": "Chart type",
+      "types": {
+        "bar": "Bars",
+        "line": "Lines",
+        "pie": "Pie"
+      },
+      "x": "X",
+      "labels": "Labels",
+      "series": "Series",
+      "value": "Value",
+      "rowNumber": "Row number",
+      "seriesCount": "{count} series",
+      "skipped": "{count} non-numeric values ignored",
+      "truncated": "Only the first {count} categories are drawn",
+      "aggregated": "Repeated X values are summed",
+      "label": "{type} chart of the result",
+      "empty": "Nothing to draw",
+      "more": "More chart actions",
+      "exportPng": "Export PNG",
+      "exportSvg": "Export SVG",
+      "exportFailed": "Could not export the chart",
+      "reset": "Back to automatic choices"
+    },
     "risk": {
       "title": "Destructive statements",
       "heading": "This can destroy data or structure:",
@@ -1050,6 +1079,10 @@
         "params": {
           "title": "Query parameters",
           "text": "Write :name in the SQL to get a field for it. Values are sent as parameters, never pasted into the SQL. Pick the type next to the field."
+        },
+        "chart": {
+          "title": "Result charts",
+          "text": "Pick the type, the X column and the numeric series. Repeated X values are summed; dates on X are sorted by time. Saving the query keeps the chart."
         }
       },
       "erd": {

@@ -21,6 +21,8 @@ import ResultGrid from '~/components/query/ResultGrid.vue'
 import RunConfirmDialog from '~/components/query/RunConfirmDialog.vue'
 import RunButton from '~/components/query/RunButton.vue'
 import ParamStrip from '~/components/query/ParamStrip.vue'
+import ResultChart from '~/components/query/ResultChart.vue'
+import { autoConfig, chartable, type ChartConfig } from '#shared/chart'
 import type { MenuItem } from '~/components/ui/menu'
 import { shortcutLabel } from '~/composables/useShortcuts'
 
@@ -236,6 +238,24 @@ const current = computed<StatementResult | null>(() =>
   typeof activeTab.value === 'number' ? (result.value?.statements[activeTab.value] ?? null) : null,
 )
 const currentColumns = computed(() => (current.value?.columns ?? []).map(asColumn))
+// ---- chart view: offered only when the result has a numeric column -----------------------------
+const canChart = computed(() => {
+  const s = current.value
+  return !!s && s.status === 'ok' && s.columns.length > 0 && chartable(currentColumns.value, s.rows)
+})
+const showChart = computed(() => draft.view === 'chart' && canChart.value)
+const chartModel = computed({
+  get: () => draft.chart ?? null,
+  set: (v: ChartConfig | null) => (draft.chart = v),
+})
+/** What a save stores: the chart in use (its automatic choices made explicit), or null for the grid. */
+function chartToSave(): ChartConfig | null {
+  if (draft.view !== 'chart') return null
+  if (draft.chart) return draft.chart
+  const s = current.value
+  return s && canChart.value ? autoConfig(currentColumns.value, s.rows) : null
+}
+
 const tabLabel = (s: StatementResult) => `${s.index + 1} · ${s.sql.replace(/\s+/g, ' ').slice(0, 22)}`
 const statusTone = (s: StatementResult) => (s.status === 'ok' ? 'text-success' : s.status === 'skipped' ? 'text-fg-subtle' : 'text-danger')
 
@@ -276,7 +296,7 @@ const saveGlobal = ref(false)
 async function save(): Promise<void> {
   if (!draft.sql.trim()) return
   if (draft.savedId) {
-    await $fetch<SavedQuery>(`/api/saved-queries/${draft.savedId}`, { method: 'PATCH', body: { sql: draft.sql } })
+    await $fetch<SavedQuery>(`/api/saved-queries/${draft.savedId}`, { method: 'PATCH', body: { sql: draft.sql, chart: chartToSave() } })
     draft.savedSql = draft.sql
     toast.push({ kind: 'success', title: t('query.saved') })
     void sidePanel.value?.refresh()
@@ -290,7 +310,7 @@ async function confirmSave(): Promise<void> {
   if (!name) return
   const created = await $fetch<SavedQuery>('/api/saved-queries', {
     method: 'POST',
-    body: { name, sql: draft.sql, connectionId: saveGlobal.value ? null : id },
+    body: { name, sql: draft.sql, connectionId: saveGlobal.value ? null : id, chart: chartToSave() },
   })
   Object.assign(draft, { savedId: created.id, name: created.name, savedSql: created.sql })
   saveOpen.value = false
@@ -298,7 +318,10 @@ async function confirmSave(): Promise<void> {
   void sidePanel.value?.refresh()
 }
 
-async function openFromPanel(p: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null }, runIt = false): Promise<void> {
+async function openFromPanel(
+  p: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null; chart?: ChartConfig | null },
+  runIt = false,
+): Promise<void> {
   // A saved query lives in one tab: this one when it is already bound to it, else the tab that holds
   // it, so saving always updates the query that exists. Otherwise it opens in the current tab when
   // that is empty, or in a new one. With `runIt` the statement executes in the tab where it ends up,
@@ -313,7 +336,9 @@ async function openFromPanel(p: { sql: string; savedId?: string; name?: string; 
   }
   // A history entry brings back the values it ran with; the draft's own fields win for other names.
   const params = p.params ? { ...draft.params, ...fieldsFromValues(p.params) } : draft.params
-  const init = { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null, params }
+  // A saved query brings its chart back: it opens in the chart view.
+  const chart = p.savedId ? { chart: p.chart ?? null, view: p.chart ? ('chart' as const) : ('grid' as const) } : {}
+  const init = { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null, params, ...chart }
   if (!draft.sql.trim() && !draft.savedId) {
     Object.assign(draft, init)
     if (runIt) void runCurrent(p.sql)
@@ -475,7 +500,10 @@ const timeoutText = computed({
 
         <!-- One result set -->
         <template v-else-if="current">
-          <div v-if="current.status === 'ok' && current.columns.length > 0" class="min-h-0 flex-1">
+          <div v-if="showChart" class="min-h-0 flex-1">
+            <ResultChart v-model="chartModel" :columns="currentColumns" :rows="current.rows" :file-name="draft.name || 'query'" />
+          </div>
+          <div v-else-if="current.status === 'ok' && current.columns.length > 0" class="min-h-0 flex-1">
             <ResultGrid
               :key="`${current.sql}-${current.index}`"
               :connection-id="id"
@@ -502,8 +530,23 @@ const timeoutText = computed({
               {{ t('query.truncated', { count: number(lastRun?.limit ?? queries.limit) }) }}
             </span>
             <span v-for="n in current.notices" :key="n" class="truncate text-fg-subtle">{{ n }}</span>
+            <div v-if="canChart" class="ml-auto flex items-center rounded-md border border-border p-px" role="radiogroup" :aria-label="t('query.chart.view')" data-view-toggle>
+              <button
+                v-for="v in (['grid', 'chart'] as const)"
+                :key="v"
+                type="button"
+                role="radio"
+                :aria-checked="(showChart ? 'chart' : 'grid') === v"
+                class="inline-flex h-5 items-center gap-1 rounded-sm px-1.5"
+                :class="(showChart ? 'chart' : 'grid') === v ? 'bg-surface text-fg' : 'hover:text-fg'"
+                :data-view="v"
+                @click="draft.view = v"
+              >
+                <Icon :name="v === 'grid' ? 'lucide:table-2' : 'lucide:chart-column'" class="size-3" />{{ t(`query.chart.views.${v}`) }}
+              </button>
+            </div>
             <UiDropdownMenu v-if="current.status === 'ok' && current.columns.length > 0" :items="exportMenu">
-              <button type="button" class="ml-auto inline-flex h-6 items-center gap-1 rounded-md border border-border px-2 hover:bg-surface hover:text-fg" data-export-result>
+              <button type="button" class="inline-flex h-6 items-center gap-1 rounded-md border border-border px-2 hover:bg-surface hover:text-fg" :class="!canChart && 'ml-auto'" data-export-result>
                 <Icon name="lucide:download" class="size-3" />{{ t('query.export') }}
               </button>
             </UiDropdownMenu>

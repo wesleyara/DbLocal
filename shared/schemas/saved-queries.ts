@@ -4,12 +4,19 @@ import { paramsSchema } from './query'
 const name = z.string().trim().min(1).max(200)
 const sql = z.string().min(1).max(1_000_000)
 const folder = z.string().trim().max(100).nullable()
+const columnName = z.string().min(1).max(500)
+export const chartConfigSchema = z.object({
+  type: z.enum(['bar', 'line', 'pie']),
+  x: columnName.nullable(),
+  series: z.array(columnName).max(20),
+})
 
 export const savedQueryInputSchema = z.object({
   name,
   sql,
   connectionId: z.string().min(1).nullable().optional(),
   folder: folder.optional(),
+  chart: chartConfigSchema.nullable().optional(),
 })
 
 export const savedQueryPatchSchema = z.object({
@@ -17,6 +24,7 @@ export const savedQueryPatchSchema = z.object({
   sql: sql.optional(),
   connectionId: z.string().min(1).nullable().optional(),
   folder: folder.optional(),
+  chart: chartConfigSchema.nullable().optional(),
 })
 
 export const historyQuerySchema = z.object({

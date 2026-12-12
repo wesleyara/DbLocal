@@ -1,4 +1,5 @@
 import type { ParamValue } from '../sql-params'
+import type { ChartConfig } from '../chart'
 
 export interface SavedQuery {
   id: string
@@ -6,6 +7,8 @@ export interface SavedQuery {
   name: string
   sql: string
   folder: string | null
+  /** The chart the result is shown as; null shows the grid. */
+  chart: ChartConfig | null
   createdAt: string
   updatedAt: string
 }
@@ -15,6 +18,7 @@ export interface SavedQueryInput {
   sql: string
   connectionId?: string | null
   folder?: string | null
+  chart?: ChartConfig | null
 }
 
 export type SavedQueryPatch = Partial<SavedQueryInput>

@@ -753,6 +753,35 @@
         "null": "nulo"
       }
     },
+    "chart": {
+      "view": "Mostrar o resultado como",
+      "views": {
+        "grid": "Grade",
+        "chart": "Gráfico"
+      },
+      "type": "Tipo de gráfico",
+      "types": {
+        "bar": "Barras",
+        "line": "Linhas",
+        "pie": "Pizza"
+      },
+      "x": "X",
+      "labels": "Rótulos",
+      "series": "Séries",
+      "value": "Valor",
+      "rowNumber": "Número da linha",
+      "seriesCount": "{count} séries",
+      "skipped": "{count} valores não numéricos ignorados",
+      "truncated": "Só as primeiras {count} categorias são desenhadas",
+      "aggregated": "Valores repetidos de X são somados",
+      "label": "Gráfico de {type} do resultado",
+      "empty": "Nada para desenhar",
+      "more": "Mais ações do gráfico",
+      "exportPng": "Exportar PNG",
+      "exportSvg": "Exportar SVG",
+      "exportFailed": "Não foi possível exportar o gráfico",
+      "reset": "Voltar às escolhas automáticas"
+    },
     "risk": {
       "title": "Comandos destrutivos",
       "heading": "Isto pode destruir dados ou estrutura:",
@@ -1050,6 +1079,10 @@
         "params": {
           "title": "Parâmetros da query",
           "text": "Escreva :nome no SQL para ganhar um campo para ele. Os valores vão como parâmetros, nunca colados no SQL. Escolha o tipo ao lado do campo."
+        },
+        "chart": {
+          "title": "Gráficos de resultado",
+          "text": "Escolha o tipo, a coluna do X e as séries numéricas. Valores repetidos de X são somados; datas no X são ordenadas pelo tempo. Salvar a query guarda o gráfico."
         }
       },
       "erd": {

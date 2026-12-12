@@ -72,6 +72,16 @@ describe('saved queries', () => {
     await expect(deleteSavedQuery(db, q.id)).rejects.toMatchObject({ status: 404 })
   })
 
+  it('stores the chart, changes it and clears it', async () => {
+    const chart = { type: 'line' as const, x: 'day', series: ['total'] }
+    const q = await createSavedQuery(db, { name: 'chart', sql: 'select 1', chart })
+    expect(q.chart).toEqual(chart)
+    expect((await listSavedQueries(db)).find((s) => s.id === q.id)?.chart).toEqual(chart)
+    expect((await updateSavedQuery(db, q.id, { chart: { ...chart, type: 'bar' } })).chart?.type).toBe('bar')
+    expect((await updateSavedQuery(db, q.id, { sql: 'select 2' })).chart?.type).toBe('bar')
+    expect((await updateSavedQuery(db, q.id, { chart: null })).chart).toBeNull()
+  })
+
   it('refuses an unknown connection', async () => {
     await expect(createSavedQuery(db, { name: 'n', sql: 's', connectionId: 'nope' })).rejects.toMatchObject({ status: 404 })
   })

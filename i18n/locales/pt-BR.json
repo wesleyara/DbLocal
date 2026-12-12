@@ -572,6 +572,60 @@
     "upsertTitle": "Sobrescrever linhas existentes",
     "upsertWarning": "O upsert sobrescreve as linhas cuja {key} já está na tabela com os valores do arquivo."
   },
+  "fakeData": {
+    "menu": "Gerar dados…",
+    "title": "Gerar dados para {table}",
+    "description": "Linhas falsas que respeitam os tipos das colunas, as chaves estrangeiras e as colunas únicas.",
+    "count": "Linhas",
+    "shuffle": "Nova amostra",
+    "customize": "Ajustar colunas",
+    "column": "Coluna",
+    "generator": "Gerador",
+    "nullPercent": "% NULL",
+    "fixed": "Valor fixo",
+    "preview": "Prévia (primeiras {count})",
+    "noParents": "{columns} precisa de uma linha em {table}, e {table} está vazia. Adicione linhas lá antes, ou use um valor fixo na coluna.",
+    "run": "Inserir {count} linha | Inserir {count} linhas",
+    "done": "{count} linha adicionada em {table} | {count} linhas adicionadas em {table}",
+    "exhausted": "Uma chave estrangeira 1:1 ficou sem linhas pai: só {count} foram geradas.",
+    "rowFailed": "Linha {row}: {message}",
+    "partial": "{count} linhas já foram gravadas.",
+    "generators": {
+      "auto": "Automático",
+      "skip": "Pular (usar o default)",
+      "null": "Sempre NULL",
+      "fixed": "Valor fixo",
+      "foreignKey": "Chave de pai existente",
+      "uuid": "UUID",
+      "email": "Email",
+      "firstName": "Nome",
+      "lastName": "Sobrenome",
+      "fullName": "Nome completo",
+      "username": "Usuário",
+      "phone": "Telefone",
+      "url": "URL",
+      "city": "Cidade",
+      "country": "País",
+      "street": "Endereço",
+      "zip": "CEP",
+      "company": "Empresa",
+      "word": "Palavra",
+      "title": "Título",
+      "sentence": "Frase",
+      "paragraph": "Parágrafo",
+      "integer": "Inteiro",
+      "decimal": "Decimal",
+      "price": "Preço",
+      "boolean": "Booleano",
+      "date": "Data",
+      "datetime": "Data e hora",
+      "time": "Hora",
+      "enum": "Valor do enum",
+      "json": "JSON",
+      "color": "Cor",
+      "ip": "Endereço IP"
+    }
+  },
   "structure": {
     "copySql": "Copiar SQL",
     "sqlCopied": "SQL copiado",
@@ -887,6 +941,7 @@
       "openNotes": "Abrir notas da conexão",
       "openRoutines": "Abrir funções e triggers",
       "newTable": "Nova tabela",
+      "fakeData": "Gerar dados para {table}",
       "dump": "Fazer backup da conexão (dump SQL)",
       "restore": "Restaurar um arquivo SQL"
     }
@@ -1053,6 +1108,10 @@
         "import": {
           "title": "Importar um arquivo",
           "text": "As colunas são ligadas pelo nome. Cada registro é verificado como um valor digitado; com “Inserir ou atualizar”, um registro cuja chave já existe atualiza essa linha."
+        },
+        "fakeData": {
+          "title": "Dados falsos",
+          "text": "Preenche a tabela com linhas realistas. Chaves estrangeiras só usam chaves que existem na tabela pai; colunas únicas continuam únicas. Cada lote é verificado antes de qualquer gravação."
         },
         "json": {
           "title": "Visualizador de JSON",

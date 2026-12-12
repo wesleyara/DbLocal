@@ -572,6 +572,60 @@
     "upsertTitle": "Overwrite existing rows",
     "upsertWarning": "Upsert overwrites the rows whose {key} is already in the table with the file's values."
   },
+  "fakeData": {
+    "menu": "Generate data…",
+    "title": "Generate data for {table}",
+    "description": "Fake rows that respect the column types, the foreign keys and the unique columns.",
+    "count": "Rows",
+    "shuffle": "New sample",
+    "customize": "Customize columns",
+    "column": "Column",
+    "generator": "Generator",
+    "nullPercent": "NULL %",
+    "fixed": "Fixed value",
+    "preview": "Preview (first {count})",
+    "noParents": "{columns} needs a row in {table}, and {table} is empty. Add rows there first, or set the column to a fixed value.",
+    "run": "Insert {count} row | Insert {count} rows",
+    "done": "{count} row added to {table} | {count} rows added to {table}",
+    "exhausted": "A one-to-one foreign key ran out of parent rows: only {count} were generated.",
+    "rowFailed": "Row {row}: {message}",
+    "partial": "{count} rows were already written.",
+    "generators": {
+      "auto": "Automatic",
+      "skip": "Skip (use the default)",
+      "null": "Always NULL",
+      "fixed": "Fixed value",
+      "foreignKey": "Existing parent key",
+      "uuid": "UUID",
+      "email": "Email",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "fullName": "Full name",
+      "username": "Username",
+      "phone": "Phone",
+      "url": "URL",
+      "city": "City",
+      "country": "Country",
+      "street": "Street address",
+      "zip": "Postal code",
+      "company": "Company",
+      "word": "Word",
+      "title": "Title",
+      "sentence": "Sentence",
+      "paragraph": "Paragraph",
+      "integer": "Integer",
+      "decimal": "Decimal",
+      "price": "Price",
+      "boolean": "Boolean",
+      "date": "Date",
+      "datetime": "Date and time",
+      "time": "Time",
+      "enum": "Enum value",
+      "json": "JSON",
+      "color": "Colour",
+      "ip": "IP address"
+    }
+  },
   "structure": {
     "copySql": "Copy SQL",
     "sqlCopied": "SQL copied",
@@ -887,6 +941,7 @@
       "openNotes": "Open connection notes",
       "openRoutines": "Open functions & triggers",
       "newTable": "New table",
+      "fakeData": "Generate data for {table}",
       "dump": "Back up the connection (SQL dump)",
       "restore": "Restore a SQL file"
     }
@@ -1053,6 +1108,10 @@
         "import": {
           "title": "Importing a file",
           "text": "Columns are matched by name. Each record is checked like a typed value; with “Insert or update” a record whose key already exists updates that row."
+        },
+        "fakeData": {
+          "title": "Fake data",
+          "text": "Fills the table with realistic rows. Foreign keys only take keys that exist in the parent table; unique columns stay unique. Each batch is checked before anything is written."
         },
         "json": {
           "title": "JSON viewer",

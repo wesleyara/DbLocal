@@ -438,10 +438,17 @@ async function exportTable(format: 'csv' | 'json'): Promise<void> {
   }
 }
 const importOpen = ref(false)
-/** The "More" menu next to Add record: Import (editable tables) and the exports. */
+const fakeData = useFakeData()
+/** The "More" menu next to Add record: Import and Generate data (editable tables) and the exports. */
 const dataItems = computed(() => [
   ...(editable.value && props.connection
-    ? [{ label: t('import.button'), icon: 'lucide:upload', onSelect: () => (importOpen.value = true) }, { label: '', separator: true }]
+    ? [
+        { label: t('import.button'), icon: 'lucide:upload', onSelect: () => (importOpen.value = true) },
+        ...(canFakeData(props.table, props.connection)
+          ? [{ label: t('fakeData.menu'), icon: 'lucide:wand-sparkles', testId: 'fake-data', onSelect: () => fakeData.open(props.table.name) }]
+          : []),
+        { label: '', separator: true },
+      ]
     : []),
   { label: t('query.exportCsv'), icon: 'lucide:file-spreadsheet', onSelect: () => void exportTable('csv') },
   { label: t('query.exportJson'), icon: 'lucide:file-json', onSelect: () => void exportTable('json') },

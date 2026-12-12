@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import { editableKey } from '#shared/editable'
 import type { SchemaTable } from '#shared/types/db'
 import { useSchemaStore } from '~/stores/schema'
 import { usePendingStore } from '~/stores/pending-changes'
 import { useWorkspaceStore } from '~/stores/workspace'
 import type { MenuItem } from '../ui/DropdownMenu.vue'
 
-const props = defineProps<{ connectionId: string; schema?: string; canCreate?: boolean }>()
-const emit = defineEmits<{ newTable: [] }>()
+const props = defineProps<{ connectionId: string; schema?: string; canCreate?: boolean; canGenerate?: boolean }>()
+const emit = defineEmits<{ newTable: []; generateData: [table: string] }>()
 const { t } = useI18n()
 const { number: formatNumber } = useFormat()
 const { message } = useConnectionErrors()
@@ -142,6 +143,9 @@ function menuFor(tb: SchemaTable): MenuItem[] {
     },
     { label: '', separator: true },
     { label: t('schemaTree.setDisplay'), icon: 'lucide:tag', onSelect: () => openDisplay(tb) },
+    ...(props.canGenerate && editableKey(tb) !== null
+      ? [{ label: t('fakeData.menu'), icon: 'lucide:wand-sparkles', testId: 'fake-data', onSelect: () => emit('generateData', tb.name) }]
+      : []),
   ]
 }
 

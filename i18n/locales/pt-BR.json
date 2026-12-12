@@ -910,6 +910,63 @@
     "resizeNote": "Arraste para redimensionar",
     "wireHint": "arraste para mover a linha, clique duplo para voltar"
   },
+  "diff": {
+    "title": "Comparar schemas",
+    "open": "Comparar schemas",
+    "source": "Origem",
+    "target": "Destino (alterado pelo script)",
+    "connection": "Conexão",
+    "schema": "Schema",
+    "swap": "Trocar origem e destino",
+    "compare": "Comparar",
+    "sameDialect": "Só conexões {dialect} podem ser o destino ({count} de outro dialeto não aparecem).",
+    "emptyTitle": "Escolha o que comparar",
+    "emptyHint": "Escolha uma conexão e um schema de destino. O script vai levar o destino ao estado da origem.",
+    "sameSchema": "Origem e destino são o mesmo schema.",
+    "identical": "Nenhuma diferença",
+    "identicalHint": "Tabelas, colunas, índices, chaves estrangeiras, views, rotinas e triggers coincidem.",
+    "tables": "{count} tabela | {count} tabelas",
+    "include": "Incluir {name} no script",
+    "risky": "Pode perder dados",
+    "othersTitle": "Também diferente (sem script)",
+    "othersHint": "Copie essas definições em Funções e triggers.",
+    "otherKinds": {
+      "view": "View",
+      "routine": "Rotina",
+      "trigger": "Trigger"
+    },
+    "details": "Detalhes",
+    "script": "Script",
+    "renamesHint": "Renomes não são detectados: aparecem como remoção mais adição.",
+    "openInEditor": "Abrir no editor SQL",
+    "nothingSelected": "Nenhuma tabela selecionada.",
+    "status": {
+      "added": "Nova",
+      "removed": "Removida",
+      "changed": "Alterada"
+    },
+    "rebuild": "Reconstruída",
+    "addedHint": "Criada no destino com seus índices e chaves estrangeiras.",
+    "removedHint": "Removida do destino, com os dados.",
+    "unscripted": {
+      "primaryKey": "A chave primária difere: mude à mão, ela não entra no script."
+    },
+    "column": "Coluna",
+    "inSource": "Origem ({name})",
+    "inTarget": "Destino ({name})",
+    "kinds": {
+      "column": "Coluna",
+      "index": "Índice",
+      "foreignKey": "Chave estrangeira",
+      "primaryKey": "Chave primária"
+    },
+    "fields": {
+      "type": "tipo",
+      "nullable": "NULL",
+      "default": "default"
+    },
+    "draftName": "Diff {source} → {target}"
+  },
   "palette": {
     "title": "Paleta de comandos",
     "description": "Busque tabelas, queries salvas, conexões e ações.",
@@ -931,6 +988,7 @@
     "actions": {
       "newQuery": "Nova query",
       "openErd": "Abrir diagrama",
+      "compareSchemas": "Comparar schemas",
       "search": "Buscar dados no schema",
       "refreshSchema": "Atualizar schema",
       "reloadData": "Recarregar dados",
@@ -1148,6 +1206,12 @@
         "layout": {
           "title": "Layout do diagrama",
           "text": "As tabelas são posicionadas automaticamente. Arraste para organizar; as posições são salvas por schema e podem ser resetadas."
+        }
+      },
+      "diff": {
+        "compare": {
+          "title": "Comparar schemas",
+          "text": "O destino é o lado que o script altera. Índices e chaves estrangeiras são casados pelas colunas, não pelo nome. Renomes aparecem como remoção mais adição. Nada roda aqui: o script abre no editor SQL."
         }
       },
       "notes": {

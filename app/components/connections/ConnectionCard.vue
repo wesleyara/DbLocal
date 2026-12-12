@@ -2,7 +2,7 @@
 import type { ConnectionView } from '#shared/types/connection'
 
 const props = defineProps<{ connection: ConnectionView }>()
-const emit = defineEmits<{ open: []; edit: []; duplicate: []; delete: []; resetDemo: []; dump: []; restore: [] }>()
+const emit = defineEmits<{ open: []; edit: []; duplicate: []; delete: []; resetDemo: []; dump: []; restore: []; compare: [] }>()
 const { t } = useI18n()
 const { date } = useFormat()
 
@@ -68,6 +68,8 @@ const where = computed(() =>
         :items="[
           { label: t('backup.dump.menu'), icon: 'lucide:download', onSelect: () => emit('dump') },
           { label: t('backup.restore.menu'), icon: 'lucide:upload', onSelect: () => emit('restore') },
+          { label: '', separator: true },
+          { label: t('diff.open'), icon: 'lucide:git-compare', testId: 'open-diff', onSelect: () => emit('compare') },
         ]"
       >
         <UiIconButton icon="lucide:database-backup" :label="t('backup.menu')" size="sm" data-backup-menu />

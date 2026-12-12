@@ -28,6 +28,7 @@ export const HELP_HINTS = {
   'sql.params': { slug: 'sql-editor', anchor: 'parameters' },
   'sql.chart': { slug: 'sql-editor', anchor: 'charts' },
   'erd.layout': { slug: 'erd', anchor: 'layout' },
+  'diff.compare': { slug: 'schema-diff', anchor: 'compare' },
   'notes.overview': { slug: 'notes', anchor: 'writing' },
   'routines.overview': { slug: 'routines', anchor: 'safety' },
   'backup.workspace': { slug: 'backup', anchor: 'workspace' },

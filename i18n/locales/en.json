@@ -910,6 +910,63 @@
     "resizeNote": "Drag to resize",
     "wireHint": "drag to move the line, double-click to put it back"
   },
+  "diff": {
+    "title": "Schema diff",
+    "open": "Compare schemas",
+    "source": "Source",
+    "target": "Target (changed by the script)",
+    "connection": "Connection",
+    "schema": "Schema",
+    "swap": "Swap source and target",
+    "compare": "Compare",
+    "sameDialect": "Only {dialect} connections can be the target ({count} of another dialect are not listed).",
+    "emptyTitle": "Pick what to compare",
+    "emptyHint": "Choose a target connection and schema. The script will bring the target to the state of the source.",
+    "sameSchema": "Source and target are the same schema.",
+    "identical": "No differences",
+    "identicalHint": "Tables, columns, indexes, foreign keys, views, routines and triggers match.",
+    "tables": "{count} table | {count} tables",
+    "include": "Include {name} in the script",
+    "risky": "Can lose data",
+    "othersTitle": "Also different (not scripted)",
+    "othersHint": "Copy these definitions from Functions & triggers.",
+    "otherKinds": {
+      "view": "View",
+      "routine": "Routine",
+      "trigger": "Trigger"
+    },
+    "details": "Details",
+    "script": "Script",
+    "renamesHint": "Renames are not detected: they show as a drop plus an add.",
+    "openInEditor": "Open in the SQL editor",
+    "nothingSelected": "No table is selected.",
+    "status": {
+      "added": "New",
+      "removed": "Dropped",
+      "changed": "Changed"
+    },
+    "rebuild": "Rebuilt",
+    "addedHint": "Created in the target with its indexes and foreign keys.",
+    "removedHint": "Dropped from the target, with its data.",
+    "unscripted": {
+      "primaryKey": "The primary key differs: change it by hand, it is not in the script."
+    },
+    "column": "Column",
+    "inSource": "Source ({name})",
+    "inTarget": "Target ({name})",
+    "kinds": {
+      "column": "Column",
+      "index": "Index",
+      "foreignKey": "Foreign key",
+      "primaryKey": "Primary key"
+    },
+    "fields": {
+      "type": "type",
+      "nullable": "NULL",
+      "default": "default"
+    },
+    "draftName": "Diff {source} → {target}"
+  },
   "palette": {
     "title": "Command palette",
     "description": "Search tables, saved queries, connections and actions.",
@@ -931,6 +988,7 @@
     "actions": {
       "newQuery": "New query",
       "openErd": "Open diagram",
+      "compareSchemas": "Compare schemas",
       "search": "Search data in schema",
       "refreshSchema": "Refresh schema",
       "reloadData": "Reload data",
@@ -1148,6 +1206,12 @@
         "layout": {
           "title": "Diagram layout",
           "text": "Tables are placed automatically. Drag them to arrange; positions are saved per schema and can be reset."
+        }
+      },
+      "diff": {
+        "compare": {
+          "title": "Schema diff",
+          "text": "The target is the side the script changes. Indexes and foreign keys are matched by columns, not names. Renames show as a drop plus an add. Nothing runs here: the script opens in the SQL editor."
         }
       },
       "notes": {

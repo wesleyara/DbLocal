@@ -8,7 +8,7 @@ related: [data-grid, editing]
 
 # Editor SQL
 
-**Nova query** na barra superior abre uma aba de editor ligada à conexão e ao schema atuais. O texto é guardado enquanto você digita, então recarregar a página não perde nada.
+**Nova query** na barra superior abre uma aba de editor ligada à conexão e ao schema atuais. O texto é guardado enquanto você digita, então recarregar a página não perde nada, e os resultados da última execução também: saia da aba e volte e eles continuam lá (ficam na memória, então recarregar a página os limpa).
 
 ![O editor SQL com um resultado](/help/shots/sql-editor-{theme}.png)
 
@@ -58,9 +58,11 @@ Um resultado pode ser editado ali mesmo, como na visão da tabela, quando lê um
 
 As colunas de qualquer resultado podem ser redimensionadas arrastando a borda do cabeçalho. A largura vale até a query ser executada com outro SQL.
 
+O menu do cabeçalho (botão direito) também ordena, fixa, oculta e reordena as colunas de um resultado; as ocultas voltam com **Mostrar todas** na barra acima do grid. A ordenação vale para as linhas já carregadas e não altera o SQL.
+
 ## Queries salvas e histórico
 
-⌘/Ctrl+S salva a query (pede um nome na primeira vez). O painel lateral tem **Salvas** (abrir, ver completo, renomear, excluir, copiar, executar) e **Histórico**: cada execução com duração, linhas e status, com busca e filtro. Limpe quando quiser ou escolha quantas entradas manter. O mesmo histórico está em qualquer tabela: o botão **Histórico** ao lado de **Estrutura** o lista, filtrado pela tabela por padrão, e permite executar uma entrada de novo no editor.
+⌘/Ctrl+S salva a query (pede um nome na primeira vez). Uma query salva vive numa só aba: abrir ou executar pelo painel lateral leva à aba que já a contém, ou preenche a aba atual se estiver vazia, ou abre uma aba nova; salvar ali atualiza essa query em vez de criar outra. O painel lateral tem **Salvas** (abrir, ver completo, renomear, excluir, copiar, executar) e **Histórico**: cada execução com duração, linhas e status, com busca e filtro. Limpe quando quiser ou escolha quantas entradas manter. O mesmo histórico está em qualquer tabela: o botão **Histórico** ao lado de **Estrutura** o lista, filtrado pela tabela por padrão, e permite executar uma entrada de novo no editor.
 
 ## Explain e exportação
 

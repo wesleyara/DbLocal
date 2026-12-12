@@ -387,6 +387,8 @@
     "filterByThisValue": "Filtrar por este valor",
     "sortAscendingAction": "Ordenar crescente",
     "sortDescendingAction": "Ordenar decrescente",
+    "hiddenColumns": "{count} oculta(s)",
+    "showHiddenColumns": "Mostrar todas",
     "hideColumn": "Ocultar coluna",
     "searchColumns": "Buscar colunas",
     "noColumnMatch": "Nenhuma coluna encontrada",

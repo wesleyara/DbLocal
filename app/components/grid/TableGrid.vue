@@ -32,6 +32,9 @@ import SqlEditor from '~/components/query/SqlEditor.vue'
 import { hasDanger } from '#shared/sql-risk'
 import { classifyStatement } from '#shared/sql-split'
 import RunConfirmDialog from '~/components/query/RunConfirmDialog.vue'
+import RunButton from '~/components/query/RunButton.vue'
+import type { MenuItem } from '~/components/ui/menu'
+import { shortcutLabel } from '~/composables/useShortcuts'
 import ResultGrid from '~/components/query/ResultGrid.vue'
 import { isDefaultValue, metaOf } from './row-meta'
 import SortBar from './SortBar.vue'
@@ -600,6 +603,16 @@ function openViewInEditor(): void {
   void navigateTo(`/c/${props.connectionId}/${encodeURIComponent(props.schema)}/q/${qid}`)
 }
 
+/** The bar's secondary actions, behind the Run button's arrow. */
+const sqlMenu = computed<MenuItem[]>(() => [
+  { label: t('query.format'), icon: 'lucide:align-left', kbd: shortcutLabel('shift+alt+f'), testId: 'format', onSelect: () => sqlEditor.value?.format() },
+  ...(edited.value ? [{ label: t('grid.sqlReset'), icon: 'lucide:rotate-ccw', testId: 'reset-sql', onSelect: resetSql }] : []),
+  { label: t('query.copy'), icon: 'lucide:copy', testId: 'copy-sql', disabled: !sqlText.value, onSelect: () => void copyViewSql() },
+  { label: t('grid.openInEditor'), icon: 'lucide:terminal', testId: 'open-in-editor', disabled: !sqlText.value.trim(), onSelect: openViewInEditor },
+  { label: '', separator: true },
+  { label: t('query.alert.toggle'), checked: queries.alertBeforeRun, testId: 'alert-before-run', onSelect: () => (queries.alertBeforeRun = !queries.alertBeforeRun) },
+])
+
 const adhocColumns = computed(() => (adhoc.value?.statement.columns ?? []).map(resultColumn))
 
 onMounted(() => state.start())
@@ -784,14 +797,7 @@ onMounted(() => state.start())
         <span class="text-xs font-medium text-fg-muted">{{ t('grid.sqlTitle') }}</span>
         <span class="text-[11px] text-fg-subtle">{{ edited ? t('grid.sqlEdited') : t('grid.sqlHint') }}</span>
         <div class="ml-auto flex items-center gap-1">
-          <UiCheckbox v-model="queries.alertBeforeRun" class="mr-1 text-xs! text-fg-muted" :label="t('query.alert.toggle')" data-alert-before-run />
-          <UiButton v-if="running" size="sm" variant="danger" @click="cancelSql">{{ t('query.cancel') }}</UiButton>
-          <UiButton v-else size="sm" variant="primary" :disabled="!sqlText.trim()" data-run-view-sql @click="requestSql()">
-            <Icon name="lucide:play" class="size-3.5" />{{ t('query.run') }}
-          </UiButton>
-          <UiButton v-if="edited" size="sm" variant="ghost" @click="resetSql">{{ t('grid.sqlReset') }}</UiButton>
-          <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" :disabled="!sqlText" @click="copyViewSql" />
-          <UiIconButton icon="lucide:terminal" :label="t('grid.openInEditor')" size="sm" :disabled="!sqlText.trim()" data-open-in-editor @click="openViewInEditor" />
+          <RunButton :running="running" :disabled="!sqlText.trim()" :items="sqlMenu" data-run-view-sql @run="requestSql()" @cancel="cancelSql" />
           <UiIconButton icon="lucide:x" :label="t('grid.sqlHide')" size="sm" @click="ui.gridSql = false" />
         </div>
       </div>

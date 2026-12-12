@@ -10,6 +10,8 @@ import CellEditor from './editors/CellEditor.vue'
 import ValueDialog from './editors/ValueDialog.vue'
 import JsonTree from './JsonTree.vue'
 import { metaOf } from './row-meta'
+import { joinGroups, type MenuItem } from '~/components/ui/menu'
+import { shortcutLabel } from '~/composables/useShortcuts'
 
 const ROW_HEIGHT = 28
 const HEADER_HEIGHT = 40
@@ -561,66 +563,72 @@ const menuItems = computed(() => {
     const name = leafColumns.value[target.col]?.id ?? ''
     const kind = kindByName.value.get(name)
     const value = valueAt(target.row, target.col)
-    const items = [{ label: t('grid.copyValue'), icon: 'lucide:copy', onSelect: () => copyText(textOf(value)) }]
+    // Groups: copy / filter · open / edit · generate ▸ · row. Empty groups leave no separator.
+    const copy: MenuItem[] = [{ label: t('grid.copyValue'), icon: 'lucide:copy', kbd: shortcutLabel('mod+c'), onSelect: () => copyText(textOf(value)) }]
     if (kind === 'uuid' && value !== null && value !== undefined) {
-      items.push({ label: t('grid.copyUuid'), icon: 'lucide:fingerprint', onSelect: () => copyText(String(value)) })
+      copy.push({ label: t('grid.copyUuid'), icon: 'lucide:fingerprint', onSelect: () => copyText(String(value)) })
     }
     if (filterableName(name, kind)) {
-      items.push({ label: t('grid.filterByThisValue'), icon: 'lucide:filter', onSelect: () => emit('filterByValue', name, value) })
+      copy.push({ label: t('grid.filterByThisValue'), icon: 'lucide:filter', kbd: 'F', onSelect: () => emit('filterByValue', name, value) })
     }
     const original = modelRows.value[target.row]?.original as Record<string, unknown> | undefined
-    if (original) items.push({ label: t('record.open'), icon: 'lucide:panel-right-open', onSelect: () => emit('openRow', original) })
+    const edit: MenuItem[] = []
+    const generate: MenuItem[] = []
+    const row: MenuItem[] = []
+    if (original) edit.push({ label: t('record.open'), icon: 'lucide:panel-right-open', kbd: 'Space', onSelect: () => emit('openRow', original) })
     const column = columnAt(target.col)
     if (props.editable && original && column && !isRelationColumn(column.name)) {
       const meta = metaOf(original)
       const deleted = meta?.state === 'deleted'
-      const edits: typeof items = []
       if (canEditCell(target.row, target.col)) {
         if (column.kind !== 'binary') {
-          edits.push({ label: t('edit.editValue'), icon: 'lucide:pencil', onSelect: () => startEdit(target.row, target.col) })
+          edit.push({ label: t('edit.editValue'), icon: 'lucide:pencil', kbd: 'Enter', onSelect: () => startEdit(target.row, target.col) })
         }
         if (column.nullable) {
-          edits.push({ label: t('edit.setNull'), icon: 'lucide:circle-slash', onSelect: () => setCellValue(target.row, target.col, null) })
-        }
-        for (const fn of functionsFor(column)) {
-          const parsed = parseInput(column, `${fn}()`)
-          if (!parsed.ok) continue
-          edits.push({
-            label: t('edit.generate', { fn: `${fn}()` }),
-            icon: 'lucide:wand-sparkles',
-            onSelect: () => setCellValue(target.row, target.col, parsed.value),
-          })
+          edit.push({ label: t('edit.setNull'), icon: 'lucide:circle-slash', onSelect: () => setCellValue(target.row, target.col, null) })
         }
         const defaultable = column.default !== null || column.nullable
         if (defaultable && (props.dialect !== 'sqlite' || meta?.state === 'new')) {
-          edits.push({
+          edit.push({
             label: t('edit.setDefault'),
             icon: 'lucide:rotate-ccw',
             onSelect: () => setCellValue(target.row, target.col, { $default: true }),
           })
         }
+        for (const fn of functionsFor(column)) {
+          const parsed = parseInput(column, `${fn}()`)
+          if (!parsed.ok) continue
+          generate.push({
+            label: `${fn}()`,
+            testId: `generate-${fn}`,
+            onSelect: () => setCellValue(target.row, target.col, parsed.value),
+          })
+        }
       }
       const wasChanged = meta?.changed[column.name]
       if (wasChanged) {
-        edits.push({
+        edit.push({
           label: t('edit.undoCell'),
           icon: 'lucide:undo-2',
           onSelect: () => emit('edit', original, column.name, wasChanged.original),
         })
       }
       if (meta && (meta.state || Object.keys(meta.changed).length)) {
-        edits.push({ label: t('edit.undoRow'), icon: 'lucide:undo-2', onSelect: () => emit('undoRow', original) })
+        edit.push({ label: t('edit.undoRow'), icon: 'lucide:undo-2', kbd: shortcutLabel('mod+z'), onSelect: () => emit('undoRow', original) })
       }
       if (meta?.state !== 'new') {
-        edits.push({ label: t('edit.duplicateRow'), icon: 'lucide:copy-plus', onSelect: () => emit('duplicateRow', original) })
+        row.push({ label: t('edit.duplicateRow'), icon: 'lucide:copy-plus', onSelect: () => emit('duplicateRow', original) })
       }
-      edits.push(
+      row.push(
         deleted
           ? { label: t('edit.restoreRow'), icon: 'lucide:archive-restore', onSelect: () => emit('restoreRows', selectedRows()) }
-          : { label: t('edit.deleteRow'), icon: 'lucide:trash-2', onSelect: () => emit('deleteRows', selectedRows().length ? selectedRows() : [original]) },
+          : { label: t('edit.deleteRow'), icon: 'lucide:trash-2', danger: true, kbd: 'Del', onSelect: () => emit('deleteRows', selectedRows().length ? selectedRows() : [original]) },
       )
-      items.push(...edits)
     }
+    const generateGroup: MenuItem[] = generate.length
+      ? [{ label: t('edit.generateMenu'), icon: 'lucide:wand-sparkles', testId: 'generate', children: generate }]
+      : []
+    const items = joinGroups([copy, edit, generateGroup, row])
     return items
   }
   const name = target.name

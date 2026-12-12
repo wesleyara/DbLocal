@@ -18,7 +18,7 @@ Tabelas com chave primária, ou com um índice único cujas colunas são todas `
 
 Dê um duplo clique numa célula, ou selecione e aperte **Enter** ou **F2**. O editor segue o tipo da coluna: texto, número, seletores de data e hora, um select para enums e um alternador para booleanos (passa por *verdadeiro*, *falso* e *NULL*). Valores JSON e arrays abrem num diálogo que valida a sintaxe enquanto você digita. **Enter** confirma e desce, **Tab** confirma e avança, **Esc** cancela. Entradas inválidas, como texto numa coluna numérica, são recusadas com uma mensagem e nada muda.
 
-Clique com o botão direito numa célula para **Definir NULL** ou **Definir DEFAULT**, desfazer aquela célula ou a linha inteira, duplicar ou excluir a linha. Uma célula de chave estrangeira abre um seletor que busca na tabela relacionada pela coluna de exibição, com uma prévia do registro.
+Clique com o botão direito numa célula para abrir o menu dela, agrupado em copiar e filtrar, abrir e editar (**Definir NULL**, **Definir DEFAULT**, desfazer aquela célula ou a linha inteira), **Gerar ▸** (as funções de valor que a coluna aceita: `uuid()`, `cuid()`, `ulid()`, `nanoid()`, `now()`, ...) e a linha (duplicar, excluir). Cada item mostra seu atalho, quando tem um. Uma célula de chave estrangeira abre um seletor que busca na tabela relacionada pela coluna de exibição, com uma prévia do registro.
 
 Uma célula alterada fica destacada, e passar o mouse mostra o valor que ela tinha antes. Voltar a célula ao valor original remove a alteração.
 

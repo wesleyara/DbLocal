@@ -16,6 +16,7 @@ related: [data-grid, editing]
 
 - **⌘/Ctrl+Enter** executa a seleção, ou o statement sob o cursor.
 - **⌘/Ctrl+Shift+Enter** executa o script inteiro. Cada statement ganha uma aba de resultado; se um falha, o script para e os demais aparecem como ignorados.
+- **Executar** roda como ⌘/Ctrl+Enter. A seta ao lado guarda **Executar tudo**, **Explain** (e **Explain analyze** no Postgres e no MySQL), **Formatar** e **Alertar antes de executar**.
 - **Cancelar** interrompe o statement no servidor (`pg_cancel_backend`, `KILL QUERY`; no SQLite para entre as linhas).
 - O resultado mostra no máximo o **limite de linhas** (1000 por padrão) e avisa *Resultado truncado* quando havia mais. O limite e o timeout de 30 s ficam no botão de configurações.
 
@@ -48,7 +49,7 @@ Enquanto você digita, o resto da query mais recente desta conexão que começa 
 
 ### Alertar antes de executar {#alert-before-run}
 
-Marque **Alertar antes de executar** (na barra do editor ou na barra **Ver SQL** da tabela; é uma configuração só para os dois) e toda execução lista antes os statements que vão rodar, cada um marcado como *leitura*, *escrita*, *schema* ou *desconhecido*, com o que ele faz. Nada roda até você confirmar. Em conexão `prod`, essa confirmação vale também como a de produção.
+Marque **Alertar antes de executar** (no menu da seta de **Executar**, no editor ou na barra **Ver SQL** da tabela, ou em **Configurações → Segurança**; é uma configuração só para todos) e toda execução lista antes os statements que vão rodar, cada um marcado como *leitura*, *escrita*, *schema* ou *desconhecido*, com o que ele faz. Nada roda até você confirmar. Em conexão `prod`, essa confirmação vale também como a de produção.
 
 O SQL de uma visão de tabela (**Ver SQL**) é escrito com as palavras-chave em maiúsculas, como o autocomplete do editor.
 
@@ -62,7 +63,7 @@ O menu do cabeçalho (botão direito) também ordena, fixa, oculta e reordena as
 
 ## Queries salvas e histórico
 
-⌘/Ctrl+S salva a query (pede um nome na primeira vez). Uma query salva vive numa só aba: abrir ou executar pelo painel lateral leva à aba que já a contém, ou preenche a aba atual se estiver vazia, ou abre uma aba nova; salvar ali atualiza essa query em vez de criar outra. O painel lateral tem **Salvas** (abrir, ver completo, renomear, excluir, copiar, executar) e **Histórico**: cada execução com duração, linhas e status, com busca e filtro. Limpe quando quiser ou escolha quantas entradas manter. O mesmo histórico está em qualquer tabela: o botão **Histórico** ao lado de **Estrutura** o lista, filtrado pela tabela por padrão, e permite executar uma entrada de novo no editor.
+⌘/Ctrl+S salva a query (pede um nome na primeira vez). Uma query salva vive numa só aba: abrir ou executar pelo painel lateral leva à aba que já a contém, ou preenche a aba atual se estiver vazia, ou abre uma aba nova; salvar ali atualiza essa query em vez de criar outra. O painel lateral abre pelo ícone de painel à direita da barra (começa fechado e lembra como você o deixou). Ele tem **Salvas** (abrir, ver completo, renomear, excluir, copiar, executar) e **Histórico**: cada execução com duração, linhas e status, com busca e filtro. Limpe quando quiser ou escolha quantas entradas manter. O mesmo histórico está em qualquer tabela: o botão **Histórico** ao lado de **Estrutura** o lista, filtrado pela tabela por padrão, e permite executar uma entrada de novo no editor.
 
 ## Explain e exportação
 

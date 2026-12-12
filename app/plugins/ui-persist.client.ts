@@ -16,6 +16,7 @@ function init() {
     if (typeof saved.recordPanelWidth === 'number') ui.setRecordPanelWidth(saved.recordPanelWidth)
     if (typeof saved.gridTools === 'boolean') ui.gridTools = saved.gridTools
     if (typeof saved.doubleCheck === 'boolean') ui.doubleCheck = saved.doubleCheck
+    if (typeof saved.queryPanel === 'boolean') ui.queryPanel = saved.queryPanel
   } catch {
     // corrupted storage: fall back to defaults
   }
@@ -29,11 +30,11 @@ function init() {
   media.addEventListener('change', apply)
 
   watch(
-    () => [ui.theme, ui.sidebarWidth, ui.sidebarCollapsed, ui.statusBar, ui.recordPanelWidth, ui.gridTools, ui.doubleCheck] as const,
-    ([theme, sidebarWidth, sidebarCollapsed, statusBar, recordPanelWidth, gridTools, doubleCheck]) => {
+    () => [ui.theme, ui.sidebarWidth, ui.sidebarCollapsed, ui.statusBar, ui.recordPanelWidth, ui.gridTools, ui.doubleCheck, ui.queryPanel] as const,
+    ([theme, sidebarWidth, sidebarCollapsed, statusBar, recordPanelWidth, gridTools, doubleCheck, queryPanel]) => {
       apply()
       try {
-        localStorage.setItem(KEY, JSON.stringify({ theme, sidebarWidth, sidebarCollapsed, statusBar, recordPanelWidth, gridTools, doubleCheck }))
+        localStorage.setItem(KEY, JSON.stringify({ theme, sidebarWidth, sidebarCollapsed, statusBar, recordPanelWidth, gridTools, doubleCheck, queryPanel }))
       } catch {
         // storage unavailable
       }

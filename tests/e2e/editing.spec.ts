@@ -275,3 +275,24 @@ test('Import reads a CSV, lists invalid records and upserts the rest by key', as
   // The sidebar counts the table again after the import.
   await expect(page.locator('[data-row-key="users"]')).toContainText('4')
 })
+
+test('the cell menu groups value functions under Generate and the SQL bar keeps its actions behind Run', async ({ page }) => {
+  await open(page, ids.rw!, 'users')
+  // `born` is a date column: Generate ▸ offers now() only.
+  await cell(page, 1, 4).click({ button: 'right' })
+  await page.locator('[data-menu-item="generate"]').hover()
+  await expect(page.locator('[data-menu-item^="generate-"]')).toHaveCount(1)
+  await expect(page.locator('[data-menu-item="generate-now"]')).toBeVisible()
+  // Keyboard into the submenu: a pointer jump across the parent menu can close it before the click.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-pending-count]')).toContainText('1')
+
+  // Show SQL: Format, Copy, Open in the SQL editor and "Alert before run" live in the Run menu.
+  await page.locator('[data-toggle-tools]').click()
+  await page.locator('[data-toggle-sql]').click()
+  await page.locator('[data-view-sql] [data-run-menu]').click()
+  for (const id of ['format', 'copy-sql', 'open-in-editor', 'alert-before-run']) {
+    await expect(page.locator(`[data-menu-item="${id}"]`)).toBeVisible()
+  }
+})

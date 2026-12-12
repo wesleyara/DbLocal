@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { MenuItem } from '~/components/ui/menu'
+
 if (!import.meta.dev) throw createError({ statusCode: 404 })
 
 const { t } = useI18n()
@@ -16,10 +18,14 @@ const options = [
   { value: 'b', label: 'Beta' },
   { value: 'c', label: 'Gamma' },
 ]
-const menu = [
-  { label: t('design.item'), icon: 'lucide:copy' },
+const menuChecked = ref(true)
+const menu = computed<MenuItem[]>(() => [
+  { label: t('design.item'), icon: 'lucide:copy', kbd: 'Ctrl+C' },
+  { label: t('design.menu'), icon: 'lucide:wand-sparkles', children: [{ label: t('design.item') }, { label: t('design.item') }] },
+  { label: t('design.item'), checked: menuChecked.value, onSelect: () => (menuChecked.value = !menuChecked.value) },
+  { label: '', separator: true },
   { label: t('design.delete'), icon: 'lucide:trash-2', danger: true },
-]
+])
 </script>
 
 <template>

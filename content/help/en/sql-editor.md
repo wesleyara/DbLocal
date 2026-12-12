@@ -16,6 +16,7 @@ related: [data-grid, editing]
 
 - **⌘/Ctrl+Enter** runs the selection, or the statement under the cursor.
 - **⌘/Ctrl+Shift+Enter** runs the whole script. Each statement gets its own result tab; a failing statement stops the script and the rest are shown as skipped.
+- **Run** runs like ⌘/Ctrl+Enter. The arrow next to it holds **Run all**, **Explain** (and **Explain analyze** on Postgres and MySQL), **Format** and **Alert before run**.
 - **Cancel** stops the statement on the server (`pg_cancel_backend`, `KILL QUERY`; on SQLite it stops between rows).
 - Results show at most the **row limit** (1000 by default) and say *Result truncated* when there was more. The limit and the 30 s timeout are in the settings button.
 
@@ -48,7 +49,7 @@ While you type, the rest of the newest query of this connection that starts the 
 
 ### Alert before run {#alert-before-run}
 
-Tick **Alert before run** (in the editor toolbar or in the table's **Show SQL** bar; one setting for both) and every run first lists the statements about to execute, each marked *read*, *write*, *schema* or *unknown* with what it does. Nothing runs until you confirm. On a `prod` connection this confirmation also counts as the production one.
+Tick **Alert before run** (in the menu of the **Run** arrow, in the editor or in the table's **Show SQL** bar, or in **Settings → Safety**; one setting for all) and every run first lists the statements about to execute, each marked *read*, *write*, *schema* or *unknown* with what it does. Nothing runs until you confirm. On a `prod` connection this confirmation also counts as the production one.
 
 The SQL of a table view (**Show SQL**) is written with keywords in upper case, like the editor's autocomplete.
 
@@ -62,7 +63,7 @@ The header menu (right-click) also sorts, pins, hides and reorders columns of a 
 
 ## Saved queries and history
 
-⌘/Ctrl+S saves the query (it asks for a name the first time). A saved query lives in one tab: opening or running it from the side panel goes to the tab that already holds it, or fills the current tab when it is empty, or opens a new tab; saving there updates that query instead of creating another. The side panel has **Saved** (open, view in full, rename, delete, copy, run) and **History**: every execution with duration, rows and status, searchable and filterable. Clear it any time or choose how many entries to keep. The same history is available from any table: the **History** button next to **Structure** lists it, filtered to that table by default, and can run an entry again in the editor.
+⌘/Ctrl+S saves the query (it asks for a name the first time). A saved query lives in one tab: opening or running it from the side panel goes to the tab that already holds it, or fills the current tab when it is empty, or opens a new tab; saving there updates that query instead of creating another. The side panel opens with the panel icon at the right of the toolbar (it starts closed and remembers how you left it). It has **Saved** (open, view in full, rename, delete, copy, run) and **History**: every execution with duration, rows and status, searchable and filterable. Clear it any time or choose how many entries to keep. The same history is available from any table: the **History** button next to **Structure** lists it, filtered to that table by default, and can run an entry again in the editor.
 
 ## Explain and export
 

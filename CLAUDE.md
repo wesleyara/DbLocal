@@ -33,6 +33,7 @@ Dev DB credentials: user/password `dblocal`, database `dblocal_dev`.
 - Never hardcode colours: use tokens. Data-type colours: `text-type-*`; environment colours: `text-env-*`.
 - Components are in `app/components/ui/` and auto-imported with the `Ui` prefix (`UiButton`). `/_design` (dev only) shows all of them.
 - Theme (`dark | light | system`), sidebar width/collapse persist in localStorage key `dblocal-ui`; an inline head script applies the theme before paint.
+- Lean UI: a new feature gets no always-visible button. It lives where the context is (cell / row / table context menu, the `⋯` More menus, ⌘K) or appears only when it applies (a parameter strip only when the SQL has `:name`, a chart toggle only when the result has a numeric column). Context menus are grouped with separators and use submenus for families of items (Generate ▸). Settings never sit in toolbars (they go to Settings or to a checkable item in a menu). Every action stays reachable from ⌘K.
 - Loading: a list or panel that fetches shows `UiSkeleton` until its first answer, never its empty-state text (track a `loaded`/`settled` flag; the grid uses `loading || !settled`, so the server render has skeleton rows too). Work in progress over content already on screen gets a small spinner chip (grid "Loading…", SQL editor "Running…"); buttons use `UiButton :loading`. Page navigations show `NuxtLoadingIndicator` (accent, `app.vue`).
 
 ## i18n

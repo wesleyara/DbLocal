@@ -59,3 +59,14 @@ Registros inválidos são listados antes de qualquer coisa rodar; corrija o arqu
 
 > [!NOTE]
 > No Postgres, importar ids numa coluna `serial` ou identity não avança a sequence. Rode `SELECT setval(pg_get_serial_sequence('tabela', 'id'), max(id)) FROM tabela` depois, ou as novas linhas vão colidir com as importadas.
+
+## Gerando dados falsos {#fake-data}
+
+**Gerar dados…** (no menu **Mais** `⋯` da barra, ao lado de Importar; também no menu de clique direito da tabela na barra lateral e no ⌘K) preenche uma tabela editável com linhas realistas. Não aparece em conexões `prod` nem somente leitura.
+
+- O diálogo abre com a quantidade de linhas (até 10 000) e uma prévia das 5 primeiras. **Nova amostra** sorteia outra.
+- Cada coluna ganha um gerador deduzido do nome e do tipo: `email`, nomes, `phone`, `url`, cidades, `created_at` e outras datas, valores de enum, números, booleanos, UUIDs, JSON simples. Colunas identity, auto-increment e calculadas ficam com o banco.
+- Chaves estrangeiras só usam chaves que existem na tabela pai (até 5000 são lidas). Uma chave estrangeira obrigatória cuja tabela pai está vazia bloqueia a execução e avisa; uma chave 1:1 usa cada pai uma vez.
+- Colunas únicas continuam únicas: um valor repetido ganha um sufixo (`-2`) ou um passo.
+- **Ajustar colunas** troca o gerador de uma coluna, a fração de NULLs, um valor fixo, ou **Pular** para o default da coluna preencher.
+- As linhas vão em lotes de 1000, cada lote verificado pelo servidor antes (nada é gravado se um falhar) e depois gravado em transação própria, como no Importar.

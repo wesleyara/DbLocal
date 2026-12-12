@@ -59,3 +59,14 @@ Invalid records are listed before anything runs; fix the file, or tick **Skip in
 
 > [!NOTE]
 > On Postgres, importing ids into a `serial` or identity column does not move its sequence. Run `SELECT setval(pg_get_serial_sequence('table', 'id'), max(id)) FROM table` afterwards, or new rows will collide with the imported ones.
+
+## Generating fake data {#fake-data}
+
+**Generate data…** (in the **More** menu `⋯` of the toolbar, next to Import; also in a table's right-click menu in the sidebar and in ⌘K) fills an editable table with realistic rows. It is not offered on `prod` or read-only connections.
+
+- The dialog opens with the number of rows (up to 10 000) and a preview of the first 5. **New sample** draws another one.
+- Each column gets a generator guessed from its name and type: `email`, names, `phone`, `url`, cities, `created_at` and other dates, enum values, numbers, booleans, UUIDs, simple JSON. Identity, auto-increment and computed columns are left to the database.
+- Foreign keys only take keys that exist in the parent table (up to 5000 of them are read). A required foreign key whose parent table is empty blocks the run and says so; a one-to-one key uses each parent once.
+- Unique columns stay unique: a repeated value gets a suffix (`-2`) or a step.
+- **Customize columns** changes the generator of a column, the share of NULLs, a fixed value, or **Skip** to let the column default fill it.
+- The rows go in batches of 1000, every batch checked by the server first (nothing is written if one fails), each then written in its own transaction, like Import.

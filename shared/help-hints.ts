@@ -19,6 +19,7 @@ export const HELP_HINTS = {
   'grid.pending': { slug: 'editing', anchor: 'saving' },
   'grid.prod': { slug: 'editing', anchor: 'saving' },
   'grid.import': { slug: 'editing', anchor: 'import' },
+  'grid.fakeData': { slug: 'editing', anchor: 'fake-data' },
   'grid.json': { slug: 'editing', anchor: 'json' },
   'sql.limits': { slug: 'sql-editor', anchor: 'running' },
   'sql.readonly': { slug: 'sql-editor', anchor: 'safety' },

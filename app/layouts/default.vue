@@ -18,7 +18,7 @@ const { data: activeConnection } = await useAsyncData(
   'active-connection',
   () =>
     connectionId.value
-      ? requestFetch<{ name: string; dialect: string; readonly: boolean }>(`/api/connections/${connectionId.value}`).catch(
+      ? requestFetch<{ name: string; dialect: string; readonly: boolean; readonlyGlobal?: boolean; environment?: 'local' | 'staging' | 'prod' }>(`/api/connections/${connectionId.value}`).catch(
           () => null,
         )
       : Promise.resolve(null),
@@ -173,6 +173,12 @@ watch(
 const paletteOpen = ref(false)
 const searchOpen = ref(false)
 const newTableOpen = ref(false)
+const fakeData = useFakeData()
+/** Generate data: never on prod or read-only connections. */
+const canGenerate = computed(() => {
+  const c = activeConnection.value
+  return !!c && c.environment !== 'prod' && !c.readonly && !c.readonlyGlobal
+})
 const cheatSheetOpen = ref(false)
 const { openCentre } = useHelp()
 const tour = useTourStore()
@@ -242,6 +248,9 @@ const paletteActions = computed<PaletteAction[]>(() => {
       { id: 'dump', label: t('palette.actions.dump'), icon: 'lucide:download', keywords: 'backup dump export sql', run: () => void openBackup('dump') },
       { id: 'restore', label: t('palette.actions.restore'), icon: 'lucide:upload', keywords: 'restore import sql backup', run: () => void openBackup('restore') },
       { id: 'new-table', label: t('palette.actions.newTable'), icon: 'lucide:table-2', keywords: 'create table criar tabela', run: () => (newTableOpen.value = true) },
+      ...(canGenerate.value && typeof route.params.table === 'string' && canFakeData(schemaStore.tables.find((tb) => tb.name === route.params.table), activeConnection.value)
+        ? [{ id: 'fake-data', label: t('palette.actions.fakeData', { table: route.params.table }), icon: 'lucide:wand-sparkles', keywords: 'fake seed faker generate dados falsos', run: () => fakeData.open(route.params.table as string) }]
+        : []),
       { id: 'search', label: t('palette.actions.search'), icon: 'lucide:text-search', shortcut: 'global.search', run: () => (searchOpen.value = true) },
       { id: 'refresh', label: t('palette.actions.refreshSchema'), icon: 'lucide:refresh-cw', run: () => void refreshSchema() },
       { id: 'reload', label: t('palette.actions.reloadData'), icon: 'lucide:rotate-cw', shortcut: 'nav.reload', run: () => void pendingStore.version++ },
@@ -392,7 +401,9 @@ function onResize(e: PointerEvent) {
           :connection-id="connectionId"
           :schema="schema"
           :can-create="!!schema && !activeConnection?.readonly"
+          :can-generate="canGenerate"
           @new-table="newTableOpen = true"
+          @generate-data="fakeData.open"
         />
         <div
           class="absolute inset-y-0 -right-0.5 w-1 cursor-col-resize hover:bg-accent/50"
@@ -434,6 +445,7 @@ function onResize(e: PointerEvent) {
       :actions="paletteActions"
     />
     <SchemaNewTableDialog v-if="connectionId && schema" v-model:open="newTableOpen" :connection-id="connectionId" :schema="schema" />
+    <GridFakeDataDialog v-if="connectionId && schema && canGenerate" :connection-id="connectionId" :schema="schema" />
     <ShellGlobalSearch v-if="connectionId && schema" v-model:open="searchOpen" :connection-id="connectionId" :schema="schema" />
     <ShellShortcutsDialog v-model:open="cheatSheetOpen" />
     <ShellSettingsDialog v-model:open="settingsOpen" />

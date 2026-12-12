@@ -176,6 +176,7 @@ async function onSaved() {
         @reset-demo="resetDemoOpen = true"
         @dump="backup = { connection: c, mode: 'dump' }"
         @restore="backup = { connection: c, mode: 'restore' }"
+        @compare="navigateTo(`/c/${c.id}?then=diff`)"
       />
     </div>
     <template v-if="backup">

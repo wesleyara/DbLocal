@@ -337,5 +337,5 @@ test('on a read-only connection the JSON viewer reads and copies, with nothing t
   await page.locator('[data-json-tab="tree"]').click()
   await page.locator('[data-json-node="$.tags[1]"]').hover()
   await page.locator('[data-json-node="$.tags[1]"] [data-json-copy-path]').first().click()
-  await expect(page.getByText('Path copied')).toBeVisible()
+  await expect(page.getByText('Path copied').first()).toBeVisible()
 })

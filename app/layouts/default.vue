@@ -61,6 +61,10 @@ function syncWorkspace() {
     workspace.sync(id, route.fullPath, { schema: name, type: 'routines', title: t('routines.title'), icon: 'lucide:square-function' })
     return
   }
+  if (route.path.endsWith('/diff') && !table) {
+    workspace.sync(id, route.fullPath, { schema: name, type: 'diff', title: t('diff.title'), icon: 'lucide:git-compare' })
+    return
+  }
   if (route.path.endsWith('/notes') && !table) {
     workspace.sync(id, route.fullPath, { schema: name, type: 'notes', title: t('notes.open'), icon: 'lucide:notebook-pen' })
     return
@@ -79,6 +83,21 @@ function newQuery() {
   const name = schema.value
   if (!id || !name) return
   void queryTabs.openDraft(id, name)
+}
+
+/** Schema diff: one tab per connection, reused (source and target live in its URL). */
+function openDiff() {
+  const id = connectionId.value
+  const name = schema.value
+  if (!id || !name) return
+  const existing = workspace.forConnection(id).find((tab) => tab.type === 'diff')
+  if (existing) {
+    const target = workspace.activate(existing.id)
+    if (target) return void navigateTo(target)
+  }
+  const path = `/c/${id}/${encodeURIComponent(name)}/diff`
+  workspace.open(id, path, { schema: name, type: 'diff', title: t('diff.title'), icon: 'lucide:git-compare' })
+  void navigateTo(path)
 }
 
 /** The diagram is one tab per schema: an open one is reused. */
@@ -129,6 +148,7 @@ async function openBackup(mode: 'dump' | 'restore') {
 const moreItems = computed<MenuItem[]>(() => [
   { label: t('routines.open'), icon: 'lucide:square-function', onSelect: () => openRoutines() },
   { label: t('notes.open'), icon: 'lucide:notebook-pen', onSelect: () => openNotes() },
+  { label: t('diff.open'), icon: 'lucide:git-compare', testId: 'open-diff', onSelect: () => openDiff() },
   { label: '', separator: true },
   { label: t('backup.dump.menu'), icon: 'lucide:download', onSelect: () => void openBackup('dump') },
   { label: t('backup.restore.menu'), icon: 'lucide:upload', onSelect: () => void openBackup('restore') },
@@ -244,6 +264,7 @@ const paletteActions = computed<PaletteAction[]>(() => {
       { id: 'new-query', label: t('palette.actions.newQuery'), icon: 'lucide:terminal', shortcut: 'nav.newQuery', run: newQuery },
       { id: 'routines', label: t('palette.actions.openRoutines'), icon: 'lucide:square-function', keywords: 'functions procedures triggers', run: openRoutines },
       { id: 'erd', label: t('palette.actions.openErd'), icon: 'lucide:network', keywords: 'diagram', run: openErd },
+      { id: 'diff', label: t('palette.actions.compareSchemas'), icon: 'lucide:git-compare', keywords: 'schema diff compare migration comparar', run: openDiff },
       { id: 'notes', label: t('palette.actions.openNotes'), icon: 'lucide:notebook-pen', keywords: 'notes notas markdown', run: openNotes },
       { id: 'dump', label: t('palette.actions.dump'), icon: 'lucide:download', keywords: 'backup dump export sql', run: () => void openBackup('dump') },
       { id: 'restore', label: t('palette.actions.restore'), icon: 'lucide:upload', keywords: 'restore import sql backup', run: () => void openBackup('restore') },

@@ -20,6 +20,16 @@ related: [data-grid, editing]
 - **Cancel** stops the statement on the server (`pg_cancel_backend`, `KILL QUERY`; on SQLite it stops between rows).
 - Results show at most the **row limit** (1000 by default) and say *Result truncated* when there was more. The limit and the 30 s timeout are in the settings button.
 
+### Parameters {#parameters}
+
+Write `:name` in the SQL (`where id = :id and created_at > :since`) and a strip of fields appears between the editor and the results, one per parameter, with a small type selector (text, number, date, boolean, null). The first type is guessed from the name (`id` and `*_id` are numbers, `*_at` and `*date*` are dates, `is_*` booleans).
+
+- Values are sent to the database as real parameters (`$1` on Postgres, `?` on MySQL and SQLite), never written into the SQL, so quotes in a value are safe.
+- If a field is empty when you run, the cursor goes to it and nothing runs. An empty text field is an empty string; pick **null** to send NULL.
+- Values are kept with the tab, and the history stores the values each run used: **Run again** fills the fields back.
+- `::type` casts, `:=` assignments and `:name` inside strings or comments are not parameters.
+- The same strip appears in the grid's **Show SQL** bar, and Explain and Export use the values too.
+
 ## Autocomplete and format
 
 Tables, columns (after `alias.`), functions and keywords are suggested for your dialect. After `JOIN` the editor offers the joins your relations describe, virtual ones included. **Format** (⇧⌥F) tidies the script.

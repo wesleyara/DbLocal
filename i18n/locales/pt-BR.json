@@ -742,6 +742,17 @@
       "fkTo": "Coluna FK com o tipo da chave do alvo"
     },
     "historySuggestions": "Sugestões do histórico",
+    "params": {
+      "title": "Parâmetros",
+      "type": "Tipo de :{name}",
+      "types": {
+        "text": "texto",
+        "number": "número",
+        "date": "data",
+        "boolean": "booleano",
+        "null": "nulo"
+      }
+    },
     "risk": {
       "title": "Comandos destrutivos",
       "heading": "Isto pode destruir dados ou estrutura:",
@@ -1035,6 +1046,10 @@
         "historySuggestions": {
           "title": "Sugestões do histórico",
           "text": "Enquanto você digita, o resto de uma query já executada aparece em cinza. → aceita, ⌥→ pega uma palavra; Tab continua indentando."
+        },
+        "params": {
+          "title": "Parâmetros da query",
+          "text": "Escreva :nome no SQL para ganhar um campo para ele. Os valores vão como parâmetros, nunca colados no SQL. Escolha o tipo ao lado do campo."
         }
       },
       "erd": {

@@ -1,8 +1,12 @@
+import type { ParamValue } from '../sql-params'
+
 export interface ExplainRequest {
   sql: string
   schema?: string
   /** `EXPLAIN ANALYZE`: actually runs the statement (Postgres and MySQL only). */
   analyze?: boolean
+  /** Values of `:name` placeholders, sent as driver parameters. */
+  params?: Record<string, ParamValue>
 }
 
 /** One node of a query plan, the same shape for the three dialects. Missing numbers are `null`. */

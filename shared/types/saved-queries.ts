@@ -1,3 +1,5 @@
+import type { ParamValue } from '../sql-params'
+
 export interface SavedQuery {
   id: string
   connectionId: string | null
@@ -26,6 +28,8 @@ export interface HistoryEntry {
   status: string
   error: string | null
   executedAt: string
+  /** Values of the `:name` parameters the statement ran with. */
+  params: Record<string, ParamValue> | null
 }
 
 export interface HistoryQuery {

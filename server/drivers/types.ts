@@ -66,12 +66,13 @@ export interface QuerySessionOptions {
  * `cancel` aborts the statement running now on the server.
  */
 export interface QuerySession {
-  run(sql: string, limit: number): Promise<RawStatementOutput>
+  /** `params` are the values of the statement's placeholders (`$1` on Postgres, `?` elsewhere). */
+  run(sql: string, limit: number, params?: readonly unknown[]): Promise<RawStatementOutput>
   /**
    * Runs one statement and hands its rows over in batches, never holding more than a batch in
    * memory (exports). `onRows` is awaited, so a slow consumer applies back-pressure.
    */
-  stream(sql: string, handlers: StreamHandlers): Promise<void>
+  stream(sql: string, handlers: StreamHandlers, params?: readonly unknown[]): Promise<void>
   cancel(): Promise<void>
   /** `discard` drops the connection instead of returning it to the pool (session state was changed). */
   close(options?: { discard?: boolean }): Promise<void>

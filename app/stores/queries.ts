@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import type { ExplainResponse } from '#shared/types/explain'
 import { DEFAULT_QUERY_LIMIT, DEFAULT_QUERY_TIMEOUT_MS, type QueryResponse } from '#shared/types/query'
+import type { ParamField } from '#shared/sql-params'
+
+export type { ParamField }
 
 export interface QueryDraft {
   sql: string
@@ -9,6 +12,8 @@ export interface QueryDraft {
   savedId: string | null
   /** SQL as last saved, to tell whether the tab has unsaved changes. */
   savedSql: string | null
+  /** Values of the `:name` parameters, by name; kept after the name leaves the SQL. */
+  params?: Record<string, ParamField>
 }
 
 /**

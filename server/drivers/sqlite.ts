@@ -186,24 +186,30 @@ function sqliteTypeOf(value: unknown): string {
   return ''
 }
 
+/** better-sqlite3 binds numbers, strings, bigint, Buffer and null; booleans become 1 / 0. */
+function sqliteArgs(params?: readonly unknown[]): unknown[] {
+  return (params ?? []).map((v) => (typeof v === 'boolean' ? (v ? 1 : 0) : v))
+}
+
 class SqliteQuerySession implements QuerySession {
   private cancelled = false
 
   constructor(private readonly db: Database.Database) {}
 
-  async run(sql: string, limit: number): Promise<RawStatementOutput> {
+  async run(sql: string, limit: number, params?: readonly unknown[]): Promise<RawStatementOutput> {
     this.cancelled = false
+    const args = sqliteArgs(params)
     try {
       const stmt = this.db.prepare(sql)
       if (!stmt.reader) {
-        const info = stmt.run()
+        const info = stmt.run(...args)
         return { columns: [], rows: [], truncated: false, affectedRows: info.changes, notices: [] }
       }
       const declared = stmt.columns()
       const rows: unknown[][] = []
       let truncated = false
       let sliceStart = performance.now()
-      for (const row of stmt.raw().iterate() as IterableIterator<unknown[]>) {
+      for (const row of stmt.raw().iterate(...args) as IterableIterator<unknown[]>) {
         if (rows.length >= limit) {
           truncated = true
           break
@@ -225,8 +231,9 @@ class SqliteQuerySession implements QuerySession {
     }
   }
 
-  async stream(sql: string, handlers: StreamHandlers): Promise<void> {
+  async stream(sql: string, handlers: StreamHandlers, params?: readonly unknown[]): Promise<void> {
     this.cancelled = false
+    const args = sqliteArgs(params)
     try {
       const stmt = this.db.prepare(sql)
       if (!stmt.reader) throw new DriverError('syntax', 'Only statements that return rows can be exported')
@@ -239,7 +246,7 @@ class SqliteQuerySession implements QuerySession {
         await handlers.onColumns(declared.map((c, i) => ({ name: c.name, type: c.type ?? sqliteTypeOf(sample?.[i]) })))
       }
       let sliceStart = performance.now()
-      for (const row of stmt.raw().iterate() as IterableIterator<unknown[]>) {
+      for (const row of stmt.raw().iterate(...args) as IterableIterator<unknown[]>) {
         await sendColumns(row)
         batch.push(row)
         if (batch.length >= 500) {

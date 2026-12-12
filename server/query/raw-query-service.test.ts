@@ -123,6 +123,29 @@ describe('raw SQL on SQLite', () => {
     await expect(run('  -- nothing\n ;')).rejects.toMatchObject({ status: 400 })
   })
 
+  it('binds :name parameters as driver values, per statement, and keeps them in the history', async () => {
+    const res = await run("select name from people where id = :id and name <> ':id'; select :id + :n as total, :flag as flag", {
+      params: { id: 2, n: 3, flag: true, unused: 'x' },
+    })
+    expect(res.statements[0]!.rows).toEqual([{ name: 'Bruno' }])
+    expect(res.statements[1]!.rows).toEqual([{ total: 5, flag: 1 }])
+    const [last, first] = await db.selectFrom('query_history').selectAll().orderBy('id', 'desc').limit(2).execute()
+    // The SQL is stored as written, with only the values that statement used.
+    expect(first!.sql).toContain('= :id')
+    expect(JSON.parse(first!.params!)).toEqual({ id: 2 })
+    expect(JSON.parse(last!.params!)).toEqual({ id: 2, n: 3, flag: true })
+  })
+
+  it('never writes a parameter value into the SQL', async () => {
+    const res = await run('select count(*) as n from people where name = :name', { params: { name: "x' or '1'='1" } })
+    expect(res.statements[0]!.rows).toEqual([{ n: 0 }])
+  })
+
+  it('refuses a placeholder without a value before running anything', async () => {
+    await expect(run('select 1; select :missing', { params: {} })).rejects.toMatchObject({ status: 400, message: expect.stringContaining(':missing') })
+    await expect(run('select :missing')).rejects.toMatchObject({ status: 400 })
+  })
+
   // Rows keep coming (one every few ms), so the session gets turns of the event loop to stop.
   const slow = `with recursive c(x) as (select 1 union all select x + 1 from c where x < 2000000000) select x from c where x % 200000 = 0`
 

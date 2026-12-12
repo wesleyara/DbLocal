@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { HistoryPage, SavedQuery } from '#shared/types/saved-queries'
+import type { ParamValue } from '#shared/sql-params'
 
 const props = defineProps<{ connectionId: string; activeSavedId: string | null }>()
 const emit = defineEmits<{
   /** Open in a tab (a saved query keeps its id and name). */
-  open: [payload: { sql: string; savedId?: string; name?: string }]
-  rerun: [payload: { sql: string; savedId?: string; name?: string }]
+  open: [payload: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null }]
+  rerun: [payload: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null }]
 }>()
 const { t } = useI18n()
 const { date } = useFormat()
@@ -200,7 +201,7 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
               <span v-if="h.rowCount !== null" class="font-data">{{ t('query.rows', { count: h.rowCount }) }}</span>
               <span class="ml-auto shrink-0">{{ date(h.executedAt) }}</span>
             </div>
-            <button type="button" class="mt-1 block w-full text-left" :title="t('query.openInEditor')" @click="emit('open', { sql: h.sql })">
+            <button type="button" class="mt-1 block w-full text-left" :title="t('query.openInEditor')" @click="emit('open', { sql: h.sql, params: h.params })">
               <span
                 class="font-data whitespace-pre-wrap break-words text-xs text-fg"
                 :class="expanded.has(String(h.id)) ? 'block' : 'line-clamp-3'"
@@ -216,7 +217,7 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
                 @click="toggle(String(h.id))"
               />
               <UiIconButton icon="lucide:maximize-2" :label="t('query.viewFull')" size="sm" data-view-full @click="full = { title: date(h.executedAt), sql: h.sql }" />
-              <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', { sql: h.sql })" />
+              <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', { sql: h.sql, params: h.params })" />
               <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" @click="copy(h.sql)" />
             </div>
           </li>

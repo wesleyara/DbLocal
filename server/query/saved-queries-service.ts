@@ -1,3 +1,4 @@
+import type { ParamValue } from '#shared/sql-params'
 import { randomUUID } from 'node:crypto'
 import { sql, type Kysely } from 'kysely'
 import {
@@ -78,6 +79,16 @@ async function assertConnection(db: Db, id: string): Promise<void> {
 /** `%` and `_` in a LIKE pattern typed by the user match themselves. */
 const likePattern = (text: string): string => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
+function parseParams(text: string | null): Record<string, ParamValue> | null {
+  if (!text) return null
+  try {
+    const value = JSON.parse(text) as unknown
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, ParamValue>) : null
+  } catch {
+    return null
+  }
+}
+
 export async function listHistory(db: Db, query: HistoryQuery): Promise<HistoryPage> {
   let base = db.selectFrom('query_history')
   if (query.connectionId) base = base.where('connection_id', '=', query.connectionId)
@@ -100,6 +111,7 @@ export async function listHistory(db: Db, query: HistoryQuery): Promise<HistoryP
     status: r.status,
     error: r.error,
     executedAt: r.executed_at,
+    params: parseParams(r.params),
   }))
   return { entries, total: Number(total.n) }
 }

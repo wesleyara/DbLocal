@@ -201,13 +201,13 @@ class PostgresQuerySession implements QuerySession {
     private readonly readonly: boolean,
   ) {}
 
-  async run(sql: string, limit: number): Promise<RawStatementOutput> {
+  async run(sql: string, limit: number, params?: readonly unknown[]): Promise<RawStatementOutput> {
     const notices: string[] = []
     const onNotice = (n: { message?: string }) => notices.push(n.message ?? '')
     this.client.on('notice', onNotice)
     try {
       // `rowMode: 'array'` keeps columns with the same name apart.
-      const cursor = this.client.query(new Cursor(sql, undefined, { rowMode: 'array' }))
+      const cursor = this.client.query(new Cursor(sql, params?.length ? [...params] : undefined, { rowMode: 'array' }))
       let rows: unknown[][]
       try {
         rows = (await cursor.read(limit + 1)) as unknown[][]
@@ -231,8 +231,8 @@ class PostgresQuerySession implements QuerySession {
     }
   }
 
-  async stream(sql: string, handlers: StreamHandlers): Promise<void> {
-    const cursor = this.client.query(new Cursor(sql, undefined, { rowMode: 'array' }))
+  async stream(sql: string, handlers: StreamHandlers, params?: readonly unknown[]): Promise<void> {
+    const cursor = this.client.query(new Cursor(sql, params?.length ? [...params] : undefined, { rowMode: 'array' }))
     let columnsSent = false
     try {
       for (;;) {

@@ -1028,7 +1028,7 @@
         },
         "historySuggestions": {
           "title": "History suggestions",
-          "text": "While you type, the rest of a query you ran before shows in grey. → or Tab accepts it, ⌥→ takes one word."
+          "text": "While you type, the rest of a query you ran before shows in grey. → accepts it, ⌥→ takes one word; Tab still indents."
         }
       },
       "erd": {

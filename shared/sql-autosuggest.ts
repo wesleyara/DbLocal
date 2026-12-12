@@ -1,3 +1,5 @@
+import { maskLiterals, splitStatements, type SqlDialect } from './sql-split'
+
 /** Shortest typed statement (without surrounding blanks) that gets a suggestion. */
 export const AUTOSUGGEST_MIN_PREFIX = 2
 
@@ -37,4 +39,16 @@ export function autosuggest(prefix: string, entries: readonly string[]): string 
     if (rest) return rest
   }
   return null
+}
+
+/**
+ * True when nothing of the current statement follows the cursor: `after` (the text from the cursor
+ * to the end of the document) holds only blanks and comments up to the next top-level `;`, or
+ * nothing at all. A history suggestion only makes sense there; anywhere else it would be inserted
+ * in the middle of a statement and mix with the lines below.
+ */
+export function atStatementEnd(after: string, dialect: SqlDialect): boolean {
+  const first = splitStatements(after, dialect)[0]
+  if (!first) return true
+  return maskLiterals(after.slice(0, first.start), dialect).includes(';')
 }

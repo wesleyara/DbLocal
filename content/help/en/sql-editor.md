@@ -31,7 +31,7 @@ After `alter table users ` the snippets fill in the table, and inside `create ta
 
 ### History suggestions {#history-suggestions}
 
-While you type, the rest of the newest query of this connection that starts the same way (from the history of successful runs and the saved queries) shows in grey, like zsh-autosuggestions. <kbd>→</kbd> or <kbd>Tab</kbd> accepts it, <kbd>⌥→</kbd> takes one word, keep typing to ignore it. It only shows at the end of a line. Turn it off in the query settings.
+While you type, the rest of the newest query of this connection that starts the same way (from the history of successful runs and the saved queries) shows in grey, like zsh-autosuggestions. <kbd>→</kbd> accepts it, <kbd>⌥→</kbd> takes one word, keep typing to ignore it. <kbd>Tab</kbd> never accepts it: it indents, as usual. It only shows at the end of the statement, never with more of it on the lines below, so it cannot mix with the text that follows. Turn it off in the query settings.
 
 ## Safety {#safety}
 

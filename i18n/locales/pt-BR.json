@@ -1028,7 +1028,7 @@
         },
         "historySuggestions": {
           "title": "Sugestões do histórico",
-          "text": "Enquanto você digita, o resto de uma query já executada aparece em cinza. → ou Tab aceita, ⌥→ pega uma palavra."
+          "text": "Enquanto você digita, o resto de uma query já executada aparece em cinza. → aceita, ⌥→ pega uma palavra; Tab continua indentando."
         }
       },
       "erd": {

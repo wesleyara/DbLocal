@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type * as Monaco from 'monaco-editor'
 import { format as formatSql } from 'sql-formatter'
-import { autosuggest } from '#shared/sql-autosuggest'
+import { atStatementEnd, autosuggest } from '#shared/sql-autosuggest'
 import { suggest, type SuggestionKind } from '#shared/sql-completion'
 import { snippetPreview } from '#shared/sql-snippets'
 import { splitStatements, statementAt, statementPrefix, type SqlDialect } from '#shared/sql-split'
@@ -138,10 +138,20 @@ async function setup(): Promise<void> {
     window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey, bubbles: true, cancelable: true }))
   editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyK, toApp('k'))
   editor.addCommand(KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyF, toApp('f', true))
-  // zsh-autosuggestions keys: → takes the whole suggestion, ⌥→ the next word (Tab works too).
+  // zsh-autosuggestions keys: → takes the whole suggestion, ⌥→ the next word. Tab never takes it
+  // (Monaco's default): it indents, moves to the next snippet placeholder or picks the open list item.
   const inlineAction = (id: string) => () => editor!.trigger('keyboard', `editor.action.inlineSuggest.${id}`, {})
   editor.addCommand(KeyCode.RightArrow, inlineAction('commit'), 'inlineSuggestionVisible && !editorHasSelection && !suggestWidgetVisible')
   editor.addCommand(KeyMod.Alt | KeyCode.RightArrow, inlineAction('acceptNextWord'), 'inlineSuggestionVisible && !suggestWidgetVisible')
+  editor.addCommand(
+    KeyCode.Tab,
+    () => {
+      inlineAction('hide')()
+      const snippets = editor!.getContribution<{ isInSnippet?: () => boolean } & Monaco.editor.IEditorContribution>('snippetController2')
+      editor!.trigger('keyboard', snippets?.isInSnippet?.() ? 'jumpToNextSnippetPlaceholder' : 'tab', {})
+    },
+    'inlineSuggestionVisible && !suggestWidgetVisible',
+  )
   // Undo / redo leave the restored text selected; that is not a selection the user made to run.
   editor.onDidChangeCursorSelection((e) => {
     const { Undo, Redo, ContentFlush } = monaco!.editor.CursorChangeReason
@@ -187,6 +197,9 @@ async function setup(): Promise<void> {
       if (!history?.length || props.readOnly || doc !== editor?.getModel()) return { items: [] }
       // Only at the end of a line, like a shell prompt.
       if (position.column !== doc.getLineMaxColumn(position.lineNumber)) return { items: [] }
+      // ...and only when nothing of the statement follows, or it would mix with the lines below.
+      const after = doc.getValueInRange({ startLineNumber: position.lineNumber, startColumn: position.column, endLineNumber: doc.getLineCount(), endColumn: doc.getLineMaxColumn(doc.getLineCount()) })
+      if (!atStatementEnd(after, props.dialect)) return { items: [] }
       const before = doc.getValueInRange({ startLineNumber: 1, startColumn: 1, endLineNumber: position.lineNumber, endColumn: position.column })
       const rest = autosuggest(statementPrefix(before, props.dialect), history)
       if (!rest) return { items: [] }

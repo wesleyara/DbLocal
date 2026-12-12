@@ -31,7 +31,7 @@ Depois de `alter table users ` os snippets já vêm com a tabela, e dentro de `c
 
 ### Sugestões do histórico {#history-suggestions}
 
-Enquanto você digita, o resto da query mais recente desta conexão que começa igual (do histórico de execuções bem-sucedidas e das queries salvas) aparece em cinza, como no zsh-autosuggestions. <kbd>→</kbd> ou <kbd>Tab</kbd> aceita, <kbd>⌥→</kbd> pega uma palavra, continuar digitando ignora. Só aparece no fim da linha. Desligue nas configurações da query.
+Enquanto você digita, o resto da query mais recente desta conexão que começa igual (do histórico de execuções bem-sucedidas e das queries salvas) aparece em cinza, como no zsh-autosuggestions. <kbd>→</kbd> aceita, <kbd>⌥→</kbd> pega uma palavra, continuar digitando ignora. <kbd>Tab</kbd> nunca aceita: continua indentando. Só aparece no fim do statement, nunca com mais dele nas linhas de baixo, então não se mistura com o texto que vem depois. Desligue nas configurações da query.
 
 ## Segurança {#safety}
 

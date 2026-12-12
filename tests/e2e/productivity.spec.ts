@@ -97,3 +97,34 @@ test('the SQL editor suggests a past query as ghost text and offers snippets', a
   await page.keyboard.press('Enter')
   await expect(lines).toContainText('id integer PRIMARY KEY AUTOINCREMENT')
 })
+
+test('Tab never takes the history suggestion and none shows mid-statement', async ({ page, request }) => {
+  const ran = await request.post(`/api/c/${connectionId}/query`, { data: { sql: 'select id, email from users where id = 7', schema: 'main' } })
+  expect(ran.ok()).toBeTruthy()
+  await page.goto(`${home()}/q/e2e-autosuggest-tab`)
+  await hydrated(page)
+  const lines = page.locator('[data-sql-editor] .view-lines')
+  const ghost = page.locator('[data-sql-editor] .ghost-text-decoration')
+  await lines.click()
+
+  // At the end of the statement the suggestion shows, but Tab indents instead of taking it.
+  await page.keyboard.type('select id,')
+  await expect(ghost.first()).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(ghost).toHaveCount(0)
+  await expect(lines).not.toContainText('email')
+
+  // With more of the statement on the lines below, nothing is suggested at the end of line 1.
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Delete')
+  await page.keyboard.type('select id')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('from users')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await page.keyboard.type(',')
+  await page.waitForTimeout(500)
+  await expect(ghost).toHaveCount(0)
+})

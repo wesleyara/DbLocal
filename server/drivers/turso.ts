@@ -171,10 +171,11 @@ class TursoQuerySession implements QuerySession {
     private readonly readonly: boolean,
   ) {}
 
-  private async send(sql: string): Promise<ResultSet> {
+  private async send(sql: string, params?: readonly unknown[]): Promise<ResultSet> {
+    const statement = { sql, args: (params ?? []).map((v) => (typeof v === 'boolean' ? (v ? 1 : 0) : v)) as InValue[] }
     const request = this.readonly
-      ? this.client.batch([sql], 'read').then((r) => r[0]!)
-      : this.client.execute(sql)
+      ? this.client.batch([statement], 'read').then((r) => r[0]!)
+      : this.client.execute(statement)
     const cancelled = new Promise<never>((_, reject) => {
       this.abort = reject
     })
@@ -187,8 +188,8 @@ class TursoQuerySession implements QuerySession {
     }
   }
 
-  async run(sql: string, limit: number): Promise<RawStatementOutput> {
-    const rs = await this.send(sql)
+  async run(sql: string, limit: number, params?: readonly unknown[]): Promise<RawStatementOutput> {
+    const rs = await this.send(sql, params)
     if (rs.columns.length === 0) {
       return { columns: [], rows: [], truncated: false, affectedRows: rs.rowsAffected, notices: [] }
     }
@@ -199,11 +200,11 @@ class TursoQuerySession implements QuerySession {
   }
 
   /** Pages through `select * from (<sql>)` so a large export never holds more than a page. */
-  async stream(sql: string, handlers: StreamHandlers): Promise<void> {
+  async stream(sql: string, handlers: StreamHandlers, params?: readonly unknown[]): Promise<void> {
     let offset = 0
     let first = true
     for (;;) {
-      const rs = await this.send(`SELECT * FROM (${sql}) LIMIT ${STREAM_PAGE} OFFSET ${offset}`)
+      const rs = await this.send(`SELECT * FROM (${sql}) LIMIT ${STREAM_PAGE} OFFSET ${offset}`, params)
       if (first) {
         first = false
         await handlers.onColumns(rs.columns.map((name, i) => ({ name, type: rs.columnTypes?.[i] || '' })))

@@ -20,6 +20,16 @@ related: [data-grid, editing]
 - **Cancelar** interrompe o statement no servidor (`pg_cancel_backend`, `KILL QUERY`; no SQLite para entre as linhas).
 - O resultado mostra no máximo o **limite de linhas** (1000 por padrão) e avisa *Resultado truncado* quando havia mais. O limite e o timeout de 30 s ficam no botão de configurações.
 
+### Parâmetros {#parameters}
+
+Escreva `:nome` no SQL (`where id = :id and created_at > :since`) e uma faixa de campos aparece entre o editor e o resultado, um por parâmetro, com um seletor pequeno de tipo (texto, número, data, booleano, nulo). O primeiro tipo é deduzido do nome (`id` e `*_id` são números, `*_at` e `*date*` são datas, `is_*` booleanos).
+
+- Os valores vão ao banco como parâmetros de verdade (`$1` no Postgres, `?` no MySQL e no SQLite), nunca escritos no SQL, então aspas num valor são seguras.
+- Se um campo estiver vazio ao executar, o cursor vai para ele e nada roda. Um campo de texto vazio é uma string vazia; escolha **nulo** para enviar NULL.
+- Os valores ficam com a aba, e o histórico guarda os valores de cada execução: **Executar de novo** preenche os campos outra vez.
+- Casts `::tipo`, atribuições `:=` e `:nome` dentro de strings ou comentários não são parâmetros.
+- A mesma faixa aparece na barra **Ver SQL** da grade, e Explain e Exportar também usam os valores.
+
 ## Autocomplete e formatação
 
 Tabelas, colunas (depois de `alias.`), funções e palavras-chave são sugeridas para o seu dialeto. Depois de `JOIN`, o editor oferece os joins que suas relações descrevem, inclusive as virtuais. **Formatar** (⇧⌥F) organiza o script.

@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely'
 import { csvLine, jsonSafe, type ExportFormat } from '#shared/export-format'
+import type { ParamValue } from '#shared/sql-params'
 import { classifyStatement, splitStatements } from '#shared/sql-split'
 import type { FilterNode } from '#shared/types/rows'
 import { getConnection } from '../connections/repository'
@@ -9,7 +10,7 @@ import { QueryInputError } from './errors'
 import { findTable, planRows } from './plan'
 import { resolveScope, withFilter } from './relations-service'
 import { serializeRow, serializeValue } from './serialize'
-import { uniqueColumnNames } from './raw-query-service'
+import { bindStatements, uniqueColumnNames } from './raw-query-service'
 
 type Db = Kysely<StoreSchema>
 
@@ -60,7 +61,7 @@ class RowWriter {
 export async function streamQueryExport(
   db: Db,
   connectionId: string,
-  req: { sql: string; schema?: string; format: ExportFormat; limit?: number },
+  req: { sql: string; schema?: string; format: ExportFormat; limit?: number; params?: Record<string, ParamValue> },
   sink: ExportSink,
   onSession?: (cancel: () => Promise<void>) => void,
 ): Promise<number> {
@@ -70,6 +71,7 @@ export async function streamQueryExport(
   if (statements.length !== 1) throw new QueryInputError(400, 'Export works on exactly one statement')
   const statement = statements[0]!.sql
   if (classifyStatement(statement, dialect) !== 'read') throw new QueryInputError(400, 'Only read statements can be exported')
+  const [bound] = bindStatements(statements, dialect, req.params)
 
   const schema = req.schema || defaultSchemaOf(dialect, connection.defaultSchema, connection.database)
   const driver = await connectionDriver(db, connectionId)
@@ -80,7 +82,7 @@ export async function streamQueryExport(
   let sent = 0
   let limitReached = false
   try {
-    await session.stream(statement, {
+    await session.stream(bound!.sql, {
       async onColumns(columns) {
         names = uniqueColumnNames(columns.map((c) => c.name))
         await writer.start(names)
@@ -110,7 +112,7 @@ export async function streamQueryExport(
           throw new Error('limit reached')
         }
       },
-    })
+    }, bound!.values)
   } catch (err) {
     // Stopping the driver at the limit surfaces as an error of its own: that one is expected.
     if (!limitReached) throw err

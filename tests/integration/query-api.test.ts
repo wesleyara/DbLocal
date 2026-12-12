@@ -41,6 +41,15 @@ describe('raw query API', async () => {
     expect(typeof body.queryId).toBe('string')
   })
 
+  it('binds named parameters and refuses a missing one', async () => {
+    const { id } = await create('q-params')
+    const res = await post(`/api/c/${id}/query`, { sql: 'select name from users where id = :id', params: { id: 2 } })
+    expect(res.status).toBe(200)
+    expect((await res.json()).statements[0].rows).toEqual([{ name: 'Bruno' }])
+    const missing = await post(`/api/c/${id}/query`, { sql: 'select name from users where id = :id' })
+    expect(missing.status).toBe(400)
+  })
+
   it('refuses writes on a read-only connection with 403', async () => {
     const { id } = await create('q-ro', { readonly: true })
     const res = await post(`/api/c/${id}/query`, { sql: "insert into users values (9, 'X')" })

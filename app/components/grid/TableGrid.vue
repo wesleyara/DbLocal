@@ -33,6 +33,8 @@ import { hasDanger } from '#shared/sql-risk'
 import { classifyStatement } from '#shared/sql-split'
 import RunConfirmDialog from '~/components/query/RunConfirmDialog.vue'
 import RunButton from '~/components/query/RunButton.vue'
+import ParamStrip from '~/components/query/ParamStrip.vue'
+import { paramNames, resolveParams, type ParamField, type ParamValue } from '#shared/sql-params'
 import type { MenuItem } from '~/components/ui/menu'
 import { shortcutLabel } from '~/composables/useShortcuts'
 import ResultGrid from '~/components/query/ResultGrid.vue'
@@ -467,6 +469,18 @@ let sqlTimer: ReturnType<typeof setTimeout> | undefined
 
 const dialect = computed(() => (schemaStore.dialect ?? 'postgres') as 'postgres' | 'mysql' | 'sqlite')
 
+// `:name` parameters typed into the bar: a strip of fields appears only when there are some.
+const paramStrip = ref<InstanceType<typeof ParamStrip> | null>(null)
+const paramFields = ref<Record<string, ParamField>>({})
+const sqlParamNames = computed(() => paramNames(sqlText.value, dialect.value))
+/** `{}` without parameters, `null` when a field is empty (the strip focuses it). */
+function paramsFor(sql: string): Record<string, ParamValue> | null {
+  const res = resolveParams(paramNames(sql, dialect.value), paramFields.value)
+  if ('values' in res) return res.values
+  void nextTick(() => paramStrip.value?.focus(res.missing))
+  return null
+}
+
 async function loadViewSql(): Promise<void> {
   if (!ui.gridSql) return
   const names = visibleColumns.value.map((c) => c.name).filter((n) => !n.startsWith('@rel:'))
@@ -537,6 +551,7 @@ function resetSql(): void {
 function requestSql(sql?: string): void {
   const text = (sql ?? sqlText.value).trim()
   if (!text || running.value) return
+  if (!paramsFor(text)) return
   if (queries.alertBeforeRun || hasDanger(text, dialect.value)) alertSql.value = text
   else void runSql(text)
 }
@@ -544,6 +559,8 @@ function requestSql(sql?: string): void {
 async function runSql(sql?: string, confirmWrites = false): Promise<void> {
   const text = (sql ?? sqlText.value).trim()
   if (!text || running.value) return
+  const params = paramsFor(text)
+  if (!params) return
   running.value = true
   adhocError.value = null
   const id = `g${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`
@@ -558,6 +575,7 @@ async function runSql(sql?: string, confirmWrites = false): Promise<void> {
         timeoutMs: queries.timeoutMs,
         queryId: id,
         confirmWrites: confirmWrites || undefined,
+        params: Object.keys(params).length > 0 ? params : undefined,
       },
     })
     const bad = res.statements.find((s) => s.status === 'error' || s.status === 'timeout' || s.status === 'cancelled')
@@ -599,7 +617,7 @@ async function copyViewSql(): Promise<void> {
 
 function openViewInEditor(): void {
   if (!sqlText.value.trim()) return
-  const qid = queries.create({ sql: sqlText.value, name: props.table.name })
+  const qid = queries.create({ sql: sqlText.value, name: props.table.name, params: { ...paramFields.value } })
   void navigateTo(`/c/${props.connectionId}/${encodeURIComponent(props.schema)}/q/${qid}`)
 }
 
@@ -815,6 +833,7 @@ onMounted(() => state.start())
           />
         </ClientOnly>
       </div>
+      <ParamStrip v-if="sqlParamNames.length > 0" ref="paramStrip" v-model="paramFields" class="rounded-b-md border-t border-b-0" :names="sqlParamNames" @run="requestSql()" />
     </div>
 
     <p v-if="readOnlyNotice" class="flex items-center gap-1.5 text-xs text-warning" data-readonly-notice>

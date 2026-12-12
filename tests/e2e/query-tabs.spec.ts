@@ -162,3 +162,29 @@ test('discarding closes a changed named query, and an unnamed draft never prompt
   await tabs(page).filter({ hasText: 'Untitled query' }).first().getByRole('button', { name: 'Close tab' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('a :name parameter gets a field that is focused when empty and reused by Run again', async ({ page }) => {
+  await openEditor(page)
+  await expect(page.locator('[data-param-strip]')).toHaveCount(0)
+  await type(page, 'select email from users where id = :id')
+  const field = page.locator('[data-param="id"] [data-param-value]')
+  await expect(field).toBeVisible()
+  await expect(page.locator('[data-param="id"] [data-param-type]')).toHaveValue('number')
+
+  // Empty at run: the field takes the focus and nothing runs.
+  await page.locator('[data-run]').click()
+  await expect(field).toBeFocused()
+  await expect(page.locator('[data-status-bar]')).toHaveCount(0)
+
+  await field.fill('2')
+  await field.press('Enter')
+  await expect(page.locator('[data-status-bar]')).toContainText('1 rows')
+  await expect(page.locator('[data-results]')).toContainText('b@x.io')
+
+  // The history keeps the value: running the entry again in a new tab fills the field back.
+  await page.locator('[data-tab="history"]').click()
+  const entry = page.locator('[data-history-entry]', { hasText: ':id' }).first()
+  await entry.getByRole('button', { name: 'Run again' }).click()
+  await expect(page.locator('[data-param="id"] [data-param-value]')).toHaveValue('2')
+  await expect(page.locator('[data-results]')).toContainText('b@x.io')
+})

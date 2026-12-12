@@ -24,6 +24,7 @@ export const HELP_HINTS = {
   'sql.readonly': { slug: 'sql-editor', anchor: 'safety' },
   'sql.alertBeforeRun': { slug: 'sql-editor', anchor: 'alert-before-run' },
   'sql.historySuggestions': { slug: 'sql-editor', anchor: 'history-suggestions' },
+  'sql.params': { slug: 'sql-editor', anchor: 'parameters' },
   'erd.layout': { slug: 'erd', anchor: 'layout' },
   'notes.overview': { slug: 'notes', anchor: 'writing' },
   'routines.overview': { slug: 'routines', anchor: 'safety' },

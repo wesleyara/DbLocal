@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Driver, DriverConfig } from '../drivers'
 import { createDriver } from '../drivers'
+import { bindParams } from '#shared/sql-params'
 
 /**
  * Raw query sessions against the dev databases (`pnpm db:up`). Opt-in: DBLOCAL_DEV_DB=1.
@@ -82,6 +83,21 @@ describe.skipIf(!enabled)('raw query sessions on dev databases', () => {
           const out = await s.run('select 1 as id, 2 as id', 10)
           expect(out.columns.map((c) => c.name)).toEqual(['id', 'id'])
           expect(out.rows).toEqual([[1, 2]])
+        } finally {
+          await s.close()
+        }
+      })
+
+      it('binds :name parameters as driver parameters, reused names included', async () => {
+        const s = await driver.openQuerySession({ schema: t.schema, readonly: false })
+        try {
+          const dialect = t.config.dialect as 'postgres' | 'mysql'
+          const ins = bindParams(`insert into ${t.quote(t.scratch)} values (:id, :label)`, dialect, { id: 41, label: "it's" })
+          await s.run(ins.sql, 10, ins.values)
+          const sel = bindParams(`select label from ${t.quote(t.scratch)} where id = :id or id = :id + 1000`, dialect, { id: 41 })
+          const out = await s.run(sel.sql, 10, sel.values)
+          expect(out.rows).toEqual([["it's"]])
+          await s.run(`delete from ${t.quote(t.scratch)}`, 10)
         } finally {
           await s.close()
         }

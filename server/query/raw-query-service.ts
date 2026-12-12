@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Kysely } from 'kysely'
 import { assessScript } from '#shared/sql-risk'
-import { classifyStatement, splitStatements } from '#shared/sql-split'
+import { bindParams, MissingParamError, paramNames, type ParamValue } from '#shared/sql-params'
+import { classifyStatement, splitStatements, type SqlDialect } from '#shared/sql-split'
 import {
   DEFAULT_QUERY_LIMIT,
   DEFAULT_QUERY_TIMEOUT_MS,
@@ -64,6 +65,29 @@ export function shapeOutput(out: RawStatementOutput): { columns: QueryColumn[]; 
   return { columns, rows }
 }
 
+/**
+ * Each statement with its placeholders rewritten for the driver and the values it uses (nothing
+ * for statements without `:name`). A placeholder with no value refuses the whole script (400)
+ * before anything runs.
+ */
+export function bindStatements(
+  statements: readonly { sql: string }[],
+  dialect: SqlDialect,
+  params: Readonly<Record<string, ParamValue>> | undefined,
+): { sql: string; values: ParamValue[]; used: Record<string, ParamValue> | null }[] {
+  return statements.map((s) => {
+    const names = paramNames(s.sql, dialect)
+    if (names.length === 0) return { sql: s.sql, values: [], used: null }
+    try {
+      const bound = bindParams(s.sql, dialect, params ?? {})
+      return { ...bound, used: Object.fromEntries(names.map((n) => [n, params![n]!])) }
+    } catch (err) {
+      if (err instanceof MissingParamError) throw new QueryInputError(400, err.message)
+      throw err
+    }
+  })
+}
+
 const blank = (index: number, sql: string, kind: StatementKind): StatementResult => ({
   index,
   sql,
@@ -97,6 +121,7 @@ export async function runRawQuery(db: Db, connectionId: string, req: QueryReques
     throw new QueryInputError(400, `A script can have at most ${MAX_QUERY_STATEMENTS} statements`)
   }
   const kinds = statements.map((s) => classifyStatement(s.sql, dialect))
+  const bound = bindStatements(statements, dialect, req.params)
 
   const readonly = connection.readonly || globalReadonly()
   if (readonly && kinds.some((k) => k !== 'read')) {
@@ -133,7 +158,7 @@ export async function runRawQuery(db: Db, connectionId: string, req: QueryReques
         void session.cancel()
       }, timeoutMs)
       try {
-        const out = await session.run(statements[i]!.sql, limit)
+        const out = await session.run(bound[i]!.sql, limit, bound[i]!.values)
         // MySQL answers an interrupted SLEEP() with a normal row: what the user asked for still wins.
         if (entry.cancelled || entry.timedOut) throw new DriverError('timeout', 'Interrupted')
         const shaped = shapeOutput(out)
@@ -172,7 +197,7 @@ export async function runRawQuery(db: Db, connectionId: string, req: QueryReques
   const schemaInvalidated = results.some((r) => r.kind === 'ddl' && r.status === 'ok')
   if (schemaInvalidated) invalidateSchema(connectionId)
 
-  await recordHistory(db, connectionId, results)
+  await recordHistory(db, connectionId, results, bound.map((b) => b.used))
   return { queryId, durationMs: Math.round(performance.now() - started), statements: results, schemaInvalidated }
 }
 
@@ -186,10 +211,16 @@ export async function cancelQuery(connectionId: string, queryId: string): Promis
 }
 
 /** History must never fail a query: a store error is swallowed. */
-async function recordHistory(db: Db, connectionId: string, results: StatementResult[]): Promise<void> {
+async function recordHistory(
+  db: Db,
+  connectionId: string,
+  results: StatementResult[],
+  params: (Record<string, ParamValue> | null)[] = [],
+): Promise<void> {
   const rows = results
     .filter((r) => r.status !== 'skipped')
     .map((r) => ({
+      params: params[r.index] ? JSON.stringify(params[r.index]) : null,
       connection_id: connectionId,
       sql: r.sql,
       duration_ms: r.durationMs,

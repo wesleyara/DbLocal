@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paramsSchema } from './query'
 
 const name = z.string().trim().min(1).max(200)
 const sql = z.string().min(1).max(1_000_000)
@@ -33,10 +34,12 @@ export const exportRequestSchema = z.object({
   /** Rows to export; absent means all of them (streamed). */
   limit: z.number().int().min(1).optional(),
   timeoutMs: z.number().int().min(100).max(60 * 60_000).optional(),
+  params: paramsSchema.optional(),
 })
 
 export const explainRequestSchema = z.object({
   sql: z.string().min(1).max(1_000_000),
   schema: z.string().min(1).optional(),
   analyze: z.boolean().optional(),
+  params: paramsSchema.optional(),
 })

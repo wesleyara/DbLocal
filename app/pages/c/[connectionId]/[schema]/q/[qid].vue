@@ -6,6 +6,7 @@ import type { SavedQuery } from '#shared/types/saved-queries'
 import { resultColumn } from '#shared/result-columns'
 import { hasDanger } from '#shared/sql-risk'
 import { classifyStatement, splitStatements } from '#shared/sql-split'
+import { fieldsFromValues, paramNames, resolveParams, type ParamValue } from '#shared/sql-params'
 import { usePendingStore } from '~/stores/pending-changes'
 import { useWorkspaceStore } from '~/stores/workspace'
 import PendingBar from '~/components/grid/PendingBar.vue'
@@ -19,6 +20,7 @@ import QuerySidePanel from '~/components/query/QuerySidePanel.vue'
 import ResultGrid from '~/components/query/ResultGrid.vue'
 import RunConfirmDialog from '~/components/query/RunConfirmDialog.vue'
 import RunButton from '~/components/query/RunButton.vue'
+import ParamStrip from '~/components/query/ParamStrip.vue'
 import type { MenuItem } from '~/components/ui/menu'
 import { shortcutLabel } from '~/composables/useShortcuts'
 
@@ -66,6 +68,24 @@ const pendingConfirm = ref<{ sql: string; kinds: string[] } | null>(null)
 /** SQL waiting for the "Alert before run" confirmation. */
 const alertSql = ref<string | null>(null)
 
+// ---- parameters: `:name` fields, shown only when the SQL has some -------------------------------
+const paramStrip = ref<InstanceType<typeof ParamStrip> | null>(null)
+const names = computed(() => paramNames(draft.sql, dialect.value))
+const paramFields = computed({
+  get: () => draft.params ?? {},
+  set: (v) => (draft.params = v),
+})
+/**
+ * The values `sql` needs: `{}` without parameters, `null` when a field is not filled (the strip
+ * focuses it, so the run stops there instead of opening a dialog).
+ */
+function paramsFor(sql: string): Record<string, ParamValue> | null {
+  const res = resolveParams(paramNames(sql, dialect.value), draft.params ?? {})
+  if ('values' in res) return res.values
+  void nextTick(() => paramStrip.value?.focus(res.missing))
+  return null
+}
+
 const newQueryId = () => `q${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`
 
 function lineOfError(message: string, sql: string): number | null {
@@ -78,6 +98,8 @@ function lineOfError(message: string, sql: string): number | null {
 
 async function execute(sql: string, confirmWrites = false, keepTab = false): Promise<void> {
   if (!sql.trim() || running.value) return
+  const params = paramsFor(sql)
+  if (!params) return
   running.value = true
   failure.value = null
   errorLine.value = null
@@ -93,6 +115,7 @@ async function execute(sql: string, confirmWrites = false, keepTab = false): Pro
         timeoutMs: queries.timeoutMs,
         queryId: queryId.value,
         confirmWrites: confirmWrites || undefined,
+        params: Object.keys(params).length > 0 ? params : undefined,
       },
     })
     result.value = res
@@ -131,6 +154,7 @@ async function cancel(): Promise<void> {
  */
 function request(sql: string): void {
   if (!sql.trim() || running.value) return
+  if (!paramsFor(sql)) return
   if (queries.alertBeforeRun || hasDanger(sql, dialect.value)) alertSql.value = sql
   else void execute(sql)
 }
@@ -172,12 +196,14 @@ const confirmAnalyze = ref(false)
 async function explain(analyze: boolean): Promise<void> {
   const sql = editor.value?.currentSql() ?? draft.sql
   if (!sql.trim()) return
+  const params = paramsFor(sql)
+  if (!params) return
   explaining.value = true
   failure.value = null
   try {
     plan.value = await $fetch<ExplainResponse>(`/api/c/${id}/explain`, {
       method: 'POST',
-      body: { sql, schema: schemaName, analyze },
+      body: { sql, schema: schemaName, analyze, params: Object.keys(params).length > 0 ? params : undefined },
     })
     activeTab.value = 'plan'
   } catch (err) {
@@ -222,8 +248,14 @@ function exportCurrent(format: ExportFormat): void {
 async function exportAll(format: ExportFormat): Promise<void> {
   const s = current.value
   if (!s) return
+  const params = paramsFor(s.sql)
+  if (!params) return
   try {
-    await downloadFrom(`/api/c/${id}/export`, { sql: s.sql, schema: schemaName, format }, `query.${format}`)
+    await downloadFrom(
+      `/api/c/${id}/export`,
+      { sql: s.sql, schema: schemaName, format, params: Object.keys(params).length > 0 ? params : undefined },
+      `query.${format}`,
+    )
   } catch {
     toast.push({ kind: 'error', title: t('query.exportFailed') })
   }
@@ -266,7 +298,7 @@ async function confirmSave(): Promise<void> {
   void sidePanel.value?.refresh()
 }
 
-async function openFromPanel(p: { sql: string; savedId?: string; name?: string }, runIt = false): Promise<void> {
+async function openFromPanel(p: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null }, runIt = false): Promise<void> {
   // A saved query lives in one tab: this one when it is already bound to it, else the tab that holds
   // it, so saving always updates the query that exists. Otherwise it opens in the current tab when
   // that is empty, or in a new one. With `runIt` the statement executes in the tab where it ends up,
@@ -279,7 +311,9 @@ async function openFromPanel(p: { sql: string; savedId?: string; name?: string }
     const open = queryTabs.tabOfSaved(id, p.savedId)
     if (open) return queryTabs.focusTab(open, runIt)
   }
-  const init = { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null }
+  // A history entry brings back the values it ran with; the draft's own fields win for other names.
+  const params = p.params ? { ...draft.params, ...fieldsFromValues(p.params) } : draft.params
+  const init = { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null, params }
   if (!draft.sql.trim() && !draft.savedId) {
     Object.assign(draft, init)
     if (runIt) void runCurrent(p.sql)
@@ -370,6 +404,7 @@ const timeoutText = computed({
           />
         </ClientOnly>
       </div>
+      <ParamStrip v-if="names.length > 0" ref="paramStrip" v-model="paramFields" :names="names" @run="runCurrent()" />
       <div
         class="h-1 shrink-0 cursor-row-resize border-y border-border bg-bg-subtle hover:bg-accent/40"
         role="separator"

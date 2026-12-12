@@ -92,6 +92,11 @@ function resetQuery() {
           <UiSwitch v-model="ui.doubleCheck" :label="''" data-double-check />
         </div>
         <p class="mt-1 text-xs text-fg-subtle">{{ t('settings.doubleCheckHint') }}</p>
+        <div class="mt-3 flex items-center justify-between gap-3">
+          <span class="inline-flex items-center gap-1 text-sm text-fg">{{ t('query.alert.toggle') }}<HelpHint id="sql.alertBeforeRun" /></span>
+          <UiSwitch v-model="queries.alertBeforeRun" :label="''" data-settings-alert-before-run />
+        </div>
+        <p class="mt-1 text-xs text-fg-subtle">{{ t('settings.alertBeforeRunHint') }}</p>
       </section>
 
       <BackupWorkspaceBackup />

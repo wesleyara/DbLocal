@@ -12,11 +12,15 @@ import PendingBar from '~/components/grid/PendingBar.vue'
 import { formatResult, type ExportFormat } from '#shared/export-format'
 import { useSchemaStore } from '~/stores/schema'
 import { useQueriesStore } from '~/stores/queries'
+import { useUiStore } from '~/stores/ui'
 import SqlEditor from '~/components/query/SqlEditor.vue'
 import PlanTree from '~/components/query/PlanTree.vue'
 import QuerySidePanel from '~/components/query/QuerySidePanel.vue'
 import ResultGrid from '~/components/query/ResultGrid.vue'
 import RunConfirmDialog from '~/components/query/RunConfirmDialog.vue'
+import RunButton from '~/components/query/RunButton.vue'
+import type { MenuItem } from '~/components/ui/menu'
+import { shortcutLabel } from '~/composables/useShortcuts'
 
 const route = useRoute()
 const id = route.params.connectionId as string
@@ -45,7 +49,7 @@ const readonly = computed(() => !!view.value && (view.value.readonly || view.val
 
 const editor = ref<InstanceType<typeof SqlEditor> | null>(null)
 const sidePanel = ref<InstanceType<typeof QuerySidePanel> | null>(null)
-const showPanel = ref(true)
+const ui = useUiStore()
 
 // ---- running -----------------------------------------------------------------------------------
 // The run state outlives this page: leaving the tab and coming back (or a statement finishing while
@@ -183,6 +187,17 @@ async function explain(analyze: boolean): Promise<void> {
     explaining.value = false
   }
 }
+// Secondary run actions live behind the Run button's arrow; their shortcuts are unchanged.
+const runMenu = computed<MenuItem[]>(() => [
+  { label: t('query.runAll'), icon: 'lucide:list-video', kbd: shortcutLabel('mod+shift+enter'), testId: 'run-all', disabled: running.value, onSelect: runAll },
+  { label: t('query.explain.run'), icon: 'lucide:git-fork', testId: 'explain', disabled: running.value, onSelect: () => void explain(false) },
+  ...(dialect.value !== 'sqlite'
+    ? [{ label: t('query.explain.analyze'), icon: 'lucide:gauge', testId: 'explain-analyze', disabled: running.value || explaining.value, onSelect: () => (confirmAnalyze.value = true) }]
+    : []),
+  { label: t('query.format'), icon: 'lucide:align-left', kbd: shortcutLabel('shift+alt+f'), testId: 'format', onSelect: () => editor.value?.format() },
+  { label: '', separator: true },
+  { label: t('query.alert.toggle'), checked: queries.alertBeforeRun, testId: 'alert-before-run', onSelect: () => (queries.alertBeforeRun = !queries.alertBeforeRun) },
+])
 const planTotal = computed(() => {
   const root = plan.value?.plan
   return root ? (root.timeMs ?? root.cost) : null
@@ -310,21 +325,7 @@ const timeoutText = computed({
         <HelpHint v-if="readonly" id="sql.readonly" />
 
         <div class="ml-3 flex items-center gap-1">
-          <UiButton v-if="!running" size="sm" variant="primary" data-run @click="runCurrent()">
-            <Icon name="lucide:play" class="size-3.5" />{{ t('query.run') }}
-            <UiKbd>⌘↵</UiKbd>
-          </UiButton>
-          <UiButton v-else size="sm" variant="danger" data-cancel @click="cancel">
-            <Icon name="lucide:square" class="size-3.5" />{{ t('query.cancel') }}
-          </UiButton>
-          <UiButton size="sm" :disabled="running" data-run-all @click="runAll">{{ t('query.runAll') }}<UiKbd>⌘⇧↵</UiKbd></UiButton>
-          <UiButton size="sm" :loading="explaining" :disabled="running" data-explain @click="explain(false)">{{ t('query.explain.run') }}</UiButton>
-          <UiButton v-if="dialect !== 'sqlite'" size="sm" :disabled="running || explaining" data-explain-analyze @click="confirmAnalyze = true">
-            {{ t('query.explain.analyze') }}
-          </UiButton>
-          <UiButton size="sm" variant="ghost" @click="editor?.format()">{{ t('query.format') }}</UiButton>
-          <UiCheckbox v-model="queries.alertBeforeRun" class="ml-2 text-xs! text-fg-muted" :label="t('query.alert.toggle')" data-alert-before-run />
-          <HelpHint id="sql.alertBeforeRun" />
+          <RunButton :running="running" :loading="explaining" :items="runMenu" kbd="⌘↵" @run="runCurrent()" @cancel="cancel" />
         </div>
 
         <div class="ml-auto flex items-center gap-1">
@@ -341,7 +342,15 @@ const timeoutText = computed({
               </div>
             </div>
           </UiPopover>
-          <UiIconButton icon="lucide:panel-right" :label="t('query.togglePanel')" size="sm" @click="showPanel = !showPanel" />
+          <UiIconButton
+            icon="lucide:panel-right"
+            :label="t('query.togglePanel')"
+            size="sm"
+            :class="ui.queryPanel && 'bg-surface text-fg'"
+            :aria-pressed="ui.queryPanel"
+            data-toggle-query-panel
+            @click="ui.queryPanel = !ui.queryPanel"
+          />
         </div>
       </header>
 
@@ -469,7 +478,7 @@ const timeoutText = computed({
     </div>
 
     <QuerySidePanel
-      v-if="showPanel"
+      v-if="ui.queryPanel"
       ref="sidePanel"
       :connection-id="id"
       :active-saved-id="draft.savedId"

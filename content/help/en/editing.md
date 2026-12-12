@@ -18,7 +18,7 @@ Tables that have a primary key, or a unique index whose columns are all `NOT NUL
 
 Double-click a cell, or select it and press **Enter** or **F2**. The editor follows the column type: text, number, date and time pickers, a select for enums, a toggle for booleans (click through *true*, *false* and *NULL*). JSON and array values open in a dialog that checks the syntax as you type. **Enter** confirms and moves down, **Tab** confirms and moves right, **Esc** cancels. Invalid input, such as text in a number column, is refused with a message and nothing is changed.
 
-Right-click a cell to **Set NULL** or **Set DEFAULT**, to undo that cell or the whole row, to duplicate or to delete the row. A foreign key cell opens a picker that searches the related table by its display column, with a preview of the record.
+Right-click a cell for its menu, grouped as copy and filter, open and edit (**Set NULL**, **Set DEFAULT**, undo that cell or the whole row), **Generate ▸** (the value functions the column accepts: `uuid()`, `cuid()`, `ulid()`, `nanoid()`, `now()`, ...) and the row (duplicate, delete). Each item shows its shortcut, when it has one. A foreign key cell opens a picker that searches the related table by its display column, with a preview of the record.
 
 A changed cell is tinted, and hovering it shows the value it had before. Setting a cell back to its original value removes the change.
 

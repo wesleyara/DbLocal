@@ -175,6 +175,7 @@ for (const target of targets.filter((t) => wanted.includes(t.dialect))) {
       await page.locator('[data-save]').click()
       await page.getByPlaceholder('Query name').fill(`e2e ${target.dialect}`)
       await page.locator('[data-confirm-save]').click()
+      await page.locator('[data-toggle-query-panel]').click()
       await page.locator('[data-tab="saved"]').click()
       await expect(page.locator('[data-saved-query]', { hasText: `e2e ${target.dialect}` }).first()).toBeVisible()
 

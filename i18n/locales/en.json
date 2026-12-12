@@ -512,7 +512,7 @@
       "function": "This column does not accept that function.",
       "required": "This column cannot be NULL."
     },
-    "generate": "Generate {fn}",
+    "generateMenu": "Generate",
     "undoCell": "Undo this cell",
     "deleteWarning": "{count} row will be deleted permanently. | {count} rows will be deleted permanently."
   },
@@ -772,7 +772,8 @@
         "extension": "EXTENSION"
       }
     },
-    "viewFull": "View in full"
+    "viewFull": "View in full",
+    "moreRun": "More run actions"
   },
   "erd": {
     "unique": "Unique",
@@ -925,7 +926,8 @@
     "reset": "Restore defaults",
     "safety": "Safety",
     "doubleCheck": "Double check heavy actions",
-    "doubleCheckHint": "Deleting rows in the grid, destructive SQL (DROP, TRUNCATE, DELETE or UPDATE without WHERE), restoring a file and an import that overwrites rows ask you to type the connection name after the warning. Off: the warning alone. Writes on prod connections always ask for it."
+    "doubleCheckHint": "Deleting rows in the grid, destructive SQL (DROP, TRUNCATE, DELETE or UPDATE without WHERE), restoring a file and an import that overwrites rows ask you to type the connection name after the warning. Off: the warning alone. Writes on prod connections always ask for it.",
+    "alertBeforeRunHint": "Show every statement before it runs, in the SQL editor and the grid SQL bar. Destructive statements always ask."
   },
   "home": {
     "tagline": "Browse your databases through their relations.",

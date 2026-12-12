@@ -191,6 +191,27 @@ function toggleTheme() {
   ui.theme = resolvedDark.value ? 'light' : 'dark'
   void nextTick(readResolved)
 }
+/** The "?" menu of the top bar: help, shortcuts, tour and theme (all also in ⌘K). */
+const helpItems = computed<MenuItem[]>(() => [
+  { label: t('help.open'), icon: 'lucide:book-open', kbd: 'F1', testId: 'help-centre', onSelect: () => void openCentre() },
+  { label: t('shortcuts.title'), icon: 'lucide:keyboard', kbd: '?', testId: 'shortcuts', onSelect: () => (cheatSheetOpen.value = true) },
+  { label: t('tour.palette'), icon: 'lucide:route', testId: 'tour', onSelect: () => void tour.start() },
+  { label: '', separator: true },
+  {
+    label: t('settings.theme'),
+    icon: themeIcon.value === 'lucide:sun' ? 'lucide:moon' : 'lucide:sun',
+    testId: 'theme',
+    children: (['light', 'dark', 'system'] as const).map((mode) => ({
+      label: t(`theme.${mode}`),
+      checked: ui.theme === mode,
+      testId: `theme-${mode}`,
+      onSelect: () => {
+        ui.theme = mode
+        void nextTick(readResolved)
+      },
+    })),
+  },
+])
 function toggleLocale() {
   void setLocale(locale.value === 'en' ? 'pt-BR' : 'en')
 }
@@ -345,9 +366,9 @@ function onResize(e: PointerEvent) {
         <span class="flex gap-0.5"><UiKbd v-for="part in format('mod+k')" :key="part">{{ part }}</UiKbd></span>
       </button>
       <div class="ml-auto flex items-center gap-1">
-        <UiIconButton :icon="themeIcon" :label="t('shell.toggleTheme')" data-theme-toggle @click="toggleTheme" />
-        <UiIconButton icon="lucide:circle-help" :label="t('help.open')" data-open-help @click="openCentre()" />
-        <UiIconButton icon="lucide:keyboard" :label="t('shortcuts.title')" @click="cheatSheetOpen = true" />
+        <UiDropdownMenu :items="helpItems">
+          <UiIconButton icon="lucide:circle-help" :label="t('help.title')" data-open-help />
+        </UiDropdownMenu>
         <UiIconButton icon="lucide:settings" :label="t('settings.title')" data-open-settings data-tour="settings" @click="settingsOpen = true" />
       </div>
     </header>

@@ -45,7 +45,14 @@ async function openEditor(page: Page): Promise<string> {
   const qid = `e2e-tabs-${++n}-${Date.now()}`
   await page.goto(`${base()}/q/${qid}`)
   await hydrated(page)
+  await openQueryPanel(page)
   return qid
+}
+
+/** The Saved / History panel starts collapsed; its state persists, so open it only when closed. */
+async function openQueryPanel(page: Page): Promise<void> {
+  const toggle = page.locator('[data-toggle-query-panel]')
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
 }
 
 async function type(page: Page, text: string): Promise<void> {

@@ -215,14 +215,29 @@ class MysqlQuerySession implements QuerySession {
     private readonly previousDatabase: string | null,
   ) {}
 
-  run(sql: string, limit: number): Promise<RawStatementOutput> {
+  /**
+   * With parameters the statement goes through the binary protocol (`execute`: prepared on the
+   * server, values sent apart); without, through `query` so every statement type still works.
+   */
+  private command(sql: string, params?: readonly unknown[]) {
+    const connection = (this.conn as unknown as {
+      connection: {
+        query: (o: object) => import('node:events').EventEmitter & { stream: (o?: object) => AsyncIterable<unknown> }
+        execute: (o: object) => import('node:events').EventEmitter & { stream: (o?: object) => AsyncIterable<unknown> }
+      }
+    }).connection
+    return params?.length
+      ? connection.execute({ sql, values: [...params], rowsAsArray: true })
+      : connection.query({ sql, rowsAsArray: true })
+  }
+
+  run(sql: string, limit: number, params?: readonly unknown[]): Promise<RawStatementOutput> {
     return new Promise((resolve, reject) => {
       const rows: unknown[][] = []
       let fields: MysqlField[] = []
       let affected: number | null = null
       let truncated = false
-      const query = (this.conn as unknown as { connection: { query: (o: object) => import('node:events').EventEmitter } })
-        .connection.query({ sql, rowsAsArray: true })
+      const query = this.command(sql, params)
       // Statements without a result set emit `fields` with `undefined`.
       query.on('fields', (f: MysqlField[] | undefined) => {
         fields = f ?? []
@@ -259,13 +274,9 @@ class MysqlQuerySession implements QuerySession {
     })
   }
 
-  async stream(sql: string, handlers: StreamHandlers): Promise<void> {
+  async stream(sql: string, handlers: StreamHandlers, params?: readonly unknown[]): Promise<void> {
     let fields: MysqlField[] = []
-    const query = (
-      this.conn as unknown as {
-        connection: { query: (o: object) => import('node:events').EventEmitter & { stream: (o?: object) => AsyncIterable<unknown> } }
-      }
-    ).connection.query({ sql, rowsAsArray: true })
+    const query = this.command(sql, params)
     query.on('fields', (f: MysqlField[] | undefined) => {
       fields = f ?? []
     })

@@ -1,3 +1,5 @@
+import type { ParamValue } from '#shared/sql-params'
+import type { ChartConfig } from '#shared/chart'
 import { randomUUID } from 'node:crypto'
 import { sql, type Kysely } from 'kysely'
 import {
@@ -22,9 +24,20 @@ const toSaved = (r: StoreSchema['saved_queries']): SavedQuery => ({
   name: r.name,
   sql: r.sql,
   folder: r.folder,
+  chart: parseChart(r.chart),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 })
+
+function parseChart(text: string | null): ChartConfig | null {
+  if (!text) return null
+  try {
+    const v = JSON.parse(text) as ChartConfig
+    return v && typeof v === 'object' && Array.isArray(v.series) ? v : null
+  } catch {
+    return null
+  }
+}
 
 /** Saved queries, the ones of a connection plus the global ones (no connection). */
 export async function listSavedQueries(db: Db, connectionId?: string): Promise<SavedQuery[]> {
@@ -42,6 +55,7 @@ export async function createSavedQuery(db: Db, input: SavedQueryInput): Promise<
     name: input.name,
     sql: input.sql,
     folder: input.folder || null,
+    chart: input.chart ? JSON.stringify(input.chart) : null,
     created_at: now,
     updated_at: now,
   }
@@ -55,6 +69,7 @@ export async function updateSavedQuery(db: Db, id: string, patch: SavedQueryPatc
   if (patch.name !== undefined) values.name = patch.name
   if (patch.sql !== undefined) values.sql = patch.sql
   if (patch.folder !== undefined) values.folder = patch.folder || null
+  if (patch.chart !== undefined) values.chart = patch.chart ? JSON.stringify(patch.chart) : null
   if (patch.connectionId !== undefined) {
     if (patch.connectionId) await assertConnection(db, patch.connectionId)
     values.connection_id = patch.connectionId
@@ -78,6 +93,16 @@ async function assertConnection(db: Db, id: string): Promise<void> {
 /** `%` and `_` in a LIKE pattern typed by the user match themselves. */
 const likePattern = (text: string): string => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
 
+function parseParams(text: string | null): Record<string, ParamValue> | null {
+  if (!text) return null
+  try {
+    const value = JSON.parse(text) as unknown
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, ParamValue>) : null
+  } catch {
+    return null
+  }
+}
+
 export async function listHistory(db: Db, query: HistoryQuery): Promise<HistoryPage> {
   let base = db.selectFrom('query_history')
   if (query.connectionId) base = base.where('connection_id', '=', query.connectionId)
@@ -100,6 +125,7 @@ export async function listHistory(db: Db, query: HistoryQuery): Promise<HistoryP
     status: r.status,
     error: r.error,
     executedAt: r.executed_at,
+    params: parseParams(r.params),
   }))
   return { entries, total: Number(total.n) }
 }

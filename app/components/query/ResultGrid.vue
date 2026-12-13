@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { RelationRef, SchemaColumn } from '#shared/types/db'
 import { encodeRecord, encodeScope, tablePath } from '#shared/nav-url'
+import { sortRows } from '#shared/result-sort'
 import { sourceTableOf } from '#shared/sql-source'
+import type { SortItem } from '#shared/types/rows'
 import { editableKey } from '#shared/editable'
 import { fkHasNull } from '#shared/fk'
 import { usePendingStore } from '~/stores/pending-changes'
@@ -166,6 +168,46 @@ watch(() => pendingStore.version, () => {
 /** Widths dragged in this result (not saved: a result has no table preferences). */
 const widths = ref<Record<string, number>>({})
 
+// ---- view of the loaded rows: sort, pin, hide and reorder columns -------------------------------
+// A result has no table preferences and no server side sort, so these only change how the rows
+// already on screen are shown (the statement itself is not rewritten). Kept while the tab shows it.
+const sort = ref<SortItem[]>([])
+const pinned = ref<string[]>([])
+const hidden = ref<string[]>([])
+const order = ref<string[]>([])
+
+/** Columns in display order, without the hidden ones; pinned columns first. */
+const shownColumns = computed<SchemaColumn[]>(() => {
+  const all = gridColumns.value
+  const rank = new Map(order.value.map((name, i) => [name, i]))
+  const byOrder = [...all].sort((a, b) => (rank.get(a.name) ?? all.indexOf(a) + 1e6) - (rank.get(b.name) ?? all.indexOf(b) + 1e6))
+  const visible = byOrder.filter((c) => !hidden.value.includes(c.name))
+  const pins = new Set(pinned.value)
+  return [...visible.filter((c) => pins.has(c.name)), ...visible.filter((c) => !pins.has(c.name))]
+})
+const shownRows = computed(() => sortRows(gridRows.value, sort.value, (name) => gridColumns.value.find((c) => c.name === name)?.kind))
+
+function setSort(next: SortItem[]): void {
+  sort.value = next.filter((s) => !isRelation(s.column))
+}
+function togglePin(name: string): void {
+  pinned.value = pinned.value.includes(name) ? pinned.value.filter((n) => n !== name) : [...pinned.value, name]
+}
+function hideColumn(name: string): void {
+  // The last visible column stays: a grid with no columns shows nothing to bring them back with.
+  if (shownColumns.value.length > 1) hidden.value = [...hidden.value, name]
+}
+function reorder(from: string, to: string): void {
+  const names = shownColumns.value.map((c) => c.name)
+  const a = names.indexOf(from)
+  const b = names.indexOf(to)
+  if (a === -1 || b === -1) return
+  names.splice(a, 1)
+  names.splice(b, 0, from)
+  order.value = [...names, ...hidden.value]
+}
+const isRelation = (name: string) => name.startsWith(REL)
+
 // ---- navigation --------------------------------------------------------------------------------
 function go(path: string, title: string, newTab: boolean): void {
   const meta = { schema: props.schema, type: 'table' as const, title, icon: 'lucide:table-2' }
@@ -204,10 +246,17 @@ const kindOf = (column: string) => gridColumns.value.find((c) => c.name === colu
 </script>
 
 <template>
+  <div class="flex h-full min-h-0 flex-col">
+  <div v-if="hidden.length > 0" class="flex items-center gap-2 border-b border-border px-3 py-1 text-xs text-fg-muted" data-hidden-columns>
+    {{ t('grid.hiddenColumns', { count: hidden.length }) }}
+    <button type="button" class="text-accent hover:underline" data-show-hidden @click="hidden = []">{{ t('grid.showHiddenColumns') }}</button>
+  </div>
+  <div class="min-h-0 flex-1">
   <DataGrid
-    :columns="gridColumns"
-    :rows="gridRows"
-    :sort="[]"
+    :columns="shownColumns"
+    :rows="shownRows"
+    :sort="sort"
+    :pinned="pinned.filter((n) => !hidden.includes(n))"
     :primary-key="primaryKey"
     :foreign-keys="[...parentByColumn.keys()]"
     :relation-labels="relationLabels"
@@ -217,6 +266,10 @@ const kindOf = (column: string) => gridColumns.value.find((c) => c.name === colu
     :selection-key="rows"
     :dialect="dialect"
     @update:widths="(w) => (widths = w)"
+    @update:sort="setSort"
+    @toggle-pin="togglePin"
+    @hide="hideColumn"
+    @reorder="reorder"
     @visible="onVisible"
     @edit="editing.applyEdit"
     @edit-foreign-key="editing.editForeignKey"
@@ -253,6 +306,8 @@ const kindOf = (column: string) => gridColumns.value.find((c) => c.name === colu
       <CellValue v-else :value="value" :kind="kindOf(column)" />
     </template>
   </DataGrid>
+  </div>
+  </div>
 
   <DeleteImpactDialog
     v-if="editable && table"

@@ -72,6 +72,16 @@ describe('saved queries', () => {
     await expect(deleteSavedQuery(db, q.id)).rejects.toMatchObject({ status: 404 })
   })
 
+  it('stores the chart, changes it and clears it', async () => {
+    const chart = { type: 'line' as const, x: 'day', series: ['total'] }
+    const q = await createSavedQuery(db, { name: 'chart', sql: 'select 1', chart })
+    expect(q.chart).toEqual(chart)
+    expect((await listSavedQueries(db)).find((s) => s.id === q.id)?.chart).toEqual(chart)
+    expect((await updateSavedQuery(db, q.id, { chart: { ...chart, type: 'bar' } })).chart?.type).toBe('bar')
+    expect((await updateSavedQuery(db, q.id, { sql: 'select 2' })).chart?.type).toBe('bar')
+    expect((await updateSavedQuery(db, q.id, { chart: null })).chart).toBeNull()
+  })
+
   it('refuses an unknown connection', async () => {
     await expect(createSavedQuery(db, { name: 'n', sql: 's', connectionId: 'nope' })).rejects.toMatchObject({ status: 404 })
   })
@@ -108,6 +118,12 @@ describe('explain', () => {
     expect(res.raw).toContain('people')
   })
 
+  it('binds named parameters', async () => {
+    const res = await explainQuery(db, connId, { sql: 'select * from people where id = :id', params: { id: 5 } })
+    expect(res.raw).toContain('people')
+    await expect(explainQuery(db, connId, { sql: 'select * from people where id = :id' })).rejects.toMatchObject({ status: 400 })
+  })
+
   it('refuses analyze on SQLite and several statements', async () => {
     await expect(explainQuery(db, connId, { sql: 'select 1', analyze: true })).rejects.toMatchObject({ status: 400 })
     await expect(explainQuery(db, connId, { sql: 'select 1; select 2' })).rejects.toMatchObject({ status: 400 })
@@ -130,6 +146,13 @@ describe('export', () => {
     const n = await streamQueryExport(db, connId, { sql: 'select id from people', format: 'json', limit: 700 }, sink)
     expect(n).toBe(700)
     expect(JSON.parse(sink.text())).toHaveLength(700)
+  })
+
+  it('binds named parameters', async () => {
+    const sink = sinkOf()
+    const n = await streamQueryExport(db, connId, { sql: 'select id, name from people where id = :id', format: 'json', params: { id: 7 } }, sink)
+    expect(n).toBe(1)
+    expect(JSON.parse(sink.text())).toEqual([{ id: 7, name: 'p7' }])
   })
 
   it('writes an empty result as an empty JSON array', async () => {

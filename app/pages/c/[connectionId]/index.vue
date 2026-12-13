@@ -23,8 +23,10 @@ const target = computed(() => {
   )
 })
 
+// `?then=diff` (the connection card's "Compare schemas") lands on the diff page of that schema.
 if (target.value) {
-  await navigateTo(`/c/${id}/${encodeURIComponent(target.value)}`, { replace: true })
+  const then = route.query.then === 'diff' ? '/diff' : ''
+  await navigateTo(`/c/${id}/${encodeURIComponent(target.value)}${then}`, { replace: true })
 }
 
 const failure = computed(() => {

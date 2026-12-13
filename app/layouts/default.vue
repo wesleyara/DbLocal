@@ -18,7 +18,7 @@ const { data: activeConnection } = await useAsyncData(
   'active-connection',
   () =>
     connectionId.value
-      ? requestFetch<{ name: string; dialect: string; readonly: boolean }>(`/api/connections/${connectionId.value}`).catch(
+      ? requestFetch<{ name: string; dialect: string; readonly: boolean; readonlyGlobal?: boolean; environment?: 'local' | 'staging' | 'prod' }>(`/api/connections/${connectionId.value}`).catch(
           () => null,
         )
       : Promise.resolve(null),
@@ -34,6 +34,7 @@ useHead({
 // ---- workspace tabs: the route is the source of truth, the store follows it --------------------
 const workspace = useWorkspaceStore()
 const queries = useQueriesStore()
+const queryTabs = useQueryTabs()
 const bar = ref<{ goBack: () => void; goForward: () => void; requestClose: (tab: never) => void } | null>(null)
 const mounted = ref(false)
 
@@ -60,6 +61,10 @@ function syncWorkspace() {
     workspace.sync(id, route.fullPath, { schema: name, type: 'routines', title: t('routines.title'), icon: 'lucide:square-function' })
     return
   }
+  if (route.path.endsWith('/diff') && !table) {
+    workspace.sync(id, route.fullPath, { schema: name, type: 'diff', title: t('diff.title'), icon: 'lucide:git-compare' })
+    return
+  }
   if (route.path.endsWith('/notes') && !table) {
     workspace.sync(id, route.fullPath, { schema: name, type: 'notes', title: t('notes.open'), icon: 'lucide:notebook-pen' })
     return
@@ -77,8 +82,22 @@ function newQuery() {
   const id = connectionId.value
   const name = schema.value
   if (!id || !name) return
-  const qid = queries.create()
-  void navigateTo(`/c/${id}/${encodeURIComponent(name)}/q/${qid}`)
+  void queryTabs.openDraft(id, name)
+}
+
+/** Schema diff: one tab per connection, reused (source and target live in its URL). */
+function openDiff() {
+  const id = connectionId.value
+  const name = schema.value
+  if (!id || !name) return
+  const existing = workspace.forConnection(id).find((tab) => tab.type === 'diff')
+  if (existing) {
+    const target = workspace.activate(existing.id)
+    if (target) return void navigateTo(target)
+  }
+  const path = `/c/${id}/${encodeURIComponent(name)}/diff`
+  workspace.open(id, path, { schema: name, type: 'diff', title: t('diff.title'), icon: 'lucide:git-compare' })
+  void navigateTo(path)
 }
 
 /** The diagram is one tab per schema: an open one is reused. */
@@ -129,6 +148,7 @@ async function openBackup(mode: 'dump' | 'restore') {
 const moreItems = computed<MenuItem[]>(() => [
   { label: t('routines.open'), icon: 'lucide:square-function', onSelect: () => openRoutines() },
   { label: t('notes.open'), icon: 'lucide:notebook-pen', onSelect: () => openNotes() },
+  { label: t('diff.open'), icon: 'lucide:git-compare', testId: 'open-diff', onSelect: () => openDiff() },
   { label: '', separator: true },
   { label: t('backup.dump.menu'), icon: 'lucide:download', onSelect: () => void openBackup('dump') },
   { label: t('backup.restore.menu'), icon: 'lucide:upload', onSelect: () => void openBackup('restore') },
@@ -152,6 +172,11 @@ function openNotes() {
 onMounted(() => {
   workspace.hydrate()
   queries.hydrate()
+  // Restored tabs are clean, except a named query whose text differs from the saved one (drafts are kept).
+  for (const tab of workspace.tabs) {
+    const qid = tab.type === 'query' ? /\/q\/([^/?]+)/.exec(tab.path.split('?')[0]!)?.[1] : undefined
+    if (qid && queries.isModified(queries.drafts[qid])) workspace.setDirty(tab.id, true)
+  }
   tour.hydrate()
   mounted.value = true
   syncWorkspace()
@@ -168,6 +193,12 @@ watch(
 const paletteOpen = ref(false)
 const searchOpen = ref(false)
 const newTableOpen = ref(false)
+const fakeData = useFakeData()
+/** Generate data: never on prod or read-only connections. */
+const canGenerate = computed(() => {
+  const c = activeConnection.value
+  return !!c && c.environment !== 'prod' && !c.readonly && !c.readonlyGlobal
+})
 const cheatSheetOpen = ref(false)
 const { openCentre } = useHelp()
 const tour = useTourStore()
@@ -186,6 +217,27 @@ function toggleTheme() {
   ui.theme = resolvedDark.value ? 'light' : 'dark'
   void nextTick(readResolved)
 }
+/** The "?" menu of the top bar: help, shortcuts, tour and theme (all also in ⌘K). */
+const helpItems = computed<MenuItem[]>(() => [
+  { label: t('help.open'), icon: 'lucide:book-open', kbd: 'F1', testId: 'help-centre', onSelect: () => void openCentre() },
+  { label: t('shortcuts.title'), icon: 'lucide:keyboard', kbd: '?', testId: 'shortcuts', onSelect: () => (cheatSheetOpen.value = true) },
+  { label: t('tour.palette'), icon: 'lucide:route', testId: 'tour', onSelect: () => void tour.start() },
+  { label: '', separator: true },
+  {
+    label: t('settings.theme'),
+    icon: themeIcon.value === 'lucide:sun' ? 'lucide:moon' : 'lucide:sun',
+    testId: 'theme',
+    children: (['light', 'dark', 'system'] as const).map((mode) => ({
+      label: t(`theme.${mode}`),
+      checked: ui.theme === mode,
+      testId: `theme-${mode}`,
+      onSelect: () => {
+        ui.theme = mode
+        void nextTick(readResolved)
+      },
+    })),
+  },
+])
 function toggleLocale() {
   void setLocale(locale.value === 'en' ? 'pt-BR' : 'en')
 }
@@ -212,10 +264,14 @@ const paletteActions = computed<PaletteAction[]>(() => {
       { id: 'new-query', label: t('palette.actions.newQuery'), icon: 'lucide:terminal', shortcut: 'nav.newQuery', run: newQuery },
       { id: 'routines', label: t('palette.actions.openRoutines'), icon: 'lucide:square-function', keywords: 'functions procedures triggers', run: openRoutines },
       { id: 'erd', label: t('palette.actions.openErd'), icon: 'lucide:network', keywords: 'diagram', run: openErd },
+      { id: 'diff', label: t('palette.actions.compareSchemas'), icon: 'lucide:git-compare', keywords: 'schema diff compare migration comparar', run: openDiff },
       { id: 'notes', label: t('palette.actions.openNotes'), icon: 'lucide:notebook-pen', keywords: 'notes notas markdown', run: openNotes },
       { id: 'dump', label: t('palette.actions.dump'), icon: 'lucide:download', keywords: 'backup dump export sql', run: () => void openBackup('dump') },
       { id: 'restore', label: t('palette.actions.restore'), icon: 'lucide:upload', keywords: 'restore import sql backup', run: () => void openBackup('restore') },
       { id: 'new-table', label: t('palette.actions.newTable'), icon: 'lucide:table-2', keywords: 'create table criar tabela', run: () => (newTableOpen.value = true) },
+      ...(canGenerate.value && typeof route.params.table === 'string' && canFakeData(schemaStore.tables.find((tb) => tb.name === route.params.table), activeConnection.value)
+        ? [{ id: 'fake-data', label: t('palette.actions.fakeData', { table: route.params.table }), icon: 'lucide:wand-sparkles', keywords: 'fake seed faker generate dados falsos', run: () => fakeData.open(route.params.table as string) }]
+        : []),
       { id: 'search', label: t('palette.actions.search'), icon: 'lucide:text-search', shortcut: 'global.search', run: () => (searchOpen.value = true) },
       { id: 'refresh', label: t('palette.actions.refreshSchema'), icon: 'lucide:refresh-cw', run: () => void refreshSchema() },
       { id: 'reload', label: t('palette.actions.reloadData'), icon: 'lucide:rotate-cw', shortcut: 'nav.reload', run: () => void pendingStore.version++ },
@@ -340,9 +396,9 @@ function onResize(e: PointerEvent) {
         <span class="flex gap-0.5"><UiKbd v-for="part in format('mod+k')" :key="part">{{ part }}</UiKbd></span>
       </button>
       <div class="ml-auto flex items-center gap-1">
-        <UiIconButton :icon="themeIcon" :label="t('shell.toggleTheme')" data-theme-toggle @click="toggleTheme" />
-        <UiIconButton icon="lucide:circle-help" :label="t('help.open')" data-open-help @click="openCentre()" />
-        <UiIconButton icon="lucide:keyboard" :label="t('shortcuts.title')" @click="cheatSheetOpen = true" />
+        <UiDropdownMenu :items="helpItems">
+          <UiIconButton icon="lucide:circle-help" :label="t('help.title')" data-open-help />
+        </UiDropdownMenu>
         <UiIconButton icon="lucide:settings" :label="t('settings.title')" data-open-settings data-tour="settings" @click="settingsOpen = true" />
       </div>
     </header>
@@ -366,7 +422,9 @@ function onResize(e: PointerEvent) {
           :connection-id="connectionId"
           :schema="schema"
           :can-create="!!schema && !activeConnection?.readonly"
+          :can-generate="canGenerate"
           @new-table="newTableOpen = true"
+          @generate-data="fakeData.open"
         />
         <div
           class="absolute inset-y-0 -right-0.5 w-1 cursor-col-resize hover:bg-accent/50"
@@ -408,6 +466,7 @@ function onResize(e: PointerEvent) {
       :actions="paletteActions"
     />
     <SchemaNewTableDialog v-if="connectionId && schema" v-model:open="newTableOpen" :connection-id="connectionId" :schema="schema" />
+    <GridFakeDataDialog v-if="connectionId && schema && canGenerate" :connection-id="connectionId" :schema="schema" />
     <ShellGlobalSearch v-if="connectionId && schema" v-model:open="searchOpen" :connection-id="connectionId" :schema="schema" />
     <ShellShortcutsDialog v-model:open="cheatSheetOpen" />
     <ShellSettingsDialog v-model:open="settingsOpen" />

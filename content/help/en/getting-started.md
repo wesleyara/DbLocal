@@ -29,7 +29,7 @@ Edits are held as pending changes until you save them. **Preview SQL** shows exa
 
 ## Find your way
 
-- Press <kbd>F1</kbd> or click **?** in the top bar to open this help from anywhere.
+- Press <kbd>F1</kbd> or use the **?** menu in the top bar to open this help from anywhere. The same menu has the keyboard shortcuts, the guided tour and the theme.
 - Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> on macOS) for the command palette.
 - Press <kbd>?</kbd> for the keyboard shortcuts.
 

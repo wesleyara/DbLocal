@@ -32,6 +32,11 @@ import SqlEditor from '~/components/query/SqlEditor.vue'
 import { hasDanger } from '#shared/sql-risk'
 import { classifyStatement } from '#shared/sql-split'
 import RunConfirmDialog from '~/components/query/RunConfirmDialog.vue'
+import RunButton from '~/components/query/RunButton.vue'
+import ParamStrip from '~/components/query/ParamStrip.vue'
+import { paramNames, resolveParams, type ParamField, type ParamValue } from '#shared/sql-params'
+import type { MenuItem } from '~/components/ui/menu'
+import { shortcutLabel } from '~/composables/useShortcuts'
 import ResultGrid from '~/components/query/ResultGrid.vue'
 import { isDefaultValue, metaOf } from './row-meta'
 import SortBar from './SortBar.vue'
@@ -433,10 +438,17 @@ async function exportTable(format: 'csv' | 'json'): Promise<void> {
   }
 }
 const importOpen = ref(false)
-/** The "More" menu next to Add record: Import (editable tables) and the exports. */
+const fakeData = useFakeData()
+/** The "More" menu next to Add record: Import and Generate data (editable tables) and the exports. */
 const dataItems = computed(() => [
   ...(editable.value && props.connection
-    ? [{ label: t('import.button'), icon: 'lucide:upload', onSelect: () => (importOpen.value = true) }, { label: '', separator: true }]
+    ? [
+        { label: t('import.button'), icon: 'lucide:upload', onSelect: () => (importOpen.value = true) },
+        ...(canFakeData(props.table, props.connection)
+          ? [{ label: t('fakeData.menu'), icon: 'lucide:wand-sparkles', testId: 'fake-data', onSelect: () => fakeData.open(props.table.name) }]
+          : []),
+        { label: '', separator: true },
+      ]
     : []),
   { label: t('query.exportCsv'), icon: 'lucide:file-spreadsheet', onSelect: () => void exportTable('csv') },
   { label: t('query.exportJson'), icon: 'lucide:file-json', onSelect: () => void exportTable('json') },
@@ -463,6 +475,18 @@ const sqlHistory = useSqlHistory(() => props.connectionId)
 let sqlTimer: ReturnType<typeof setTimeout> | undefined
 
 const dialect = computed(() => (schemaStore.dialect ?? 'postgres') as 'postgres' | 'mysql' | 'sqlite')
+
+// `:name` parameters typed into the bar: a strip of fields appears only when there are some.
+const paramStrip = ref<InstanceType<typeof ParamStrip> | null>(null)
+const paramFields = ref<Record<string, ParamField>>({})
+const sqlParamNames = computed(() => paramNames(sqlText.value, dialect.value))
+/** `{}` without parameters, `null` when a field is empty (the strip focuses it). */
+function paramsFor(sql: string): Record<string, ParamValue> | null {
+  const res = resolveParams(paramNames(sql, dialect.value), paramFields.value)
+  if ('values' in res) return res.values
+  void nextTick(() => paramStrip.value?.focus(res.missing))
+  return null
+}
 
 async function loadViewSql(): Promise<void> {
   if (!ui.gridSql) return
@@ -534,6 +558,7 @@ function resetSql(): void {
 function requestSql(sql?: string): void {
   const text = (sql ?? sqlText.value).trim()
   if (!text || running.value) return
+  if (!paramsFor(text)) return
   if (queries.alertBeforeRun || hasDanger(text, dialect.value)) alertSql.value = text
   else void runSql(text)
 }
@@ -541,6 +566,8 @@ function requestSql(sql?: string): void {
 async function runSql(sql?: string, confirmWrites = false): Promise<void> {
   const text = (sql ?? sqlText.value).trim()
   if (!text || running.value) return
+  const params = paramsFor(text)
+  if (!params) return
   running.value = true
   adhocError.value = null
   const id = `g${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`
@@ -555,6 +582,7 @@ async function runSql(sql?: string, confirmWrites = false): Promise<void> {
         timeoutMs: queries.timeoutMs,
         queryId: id,
         confirmWrites: confirmWrites || undefined,
+        params: Object.keys(params).length > 0 ? params : undefined,
       },
     })
     const bad = res.statements.find((s) => s.status === 'error' || s.status === 'timeout' || s.status === 'cancelled')
@@ -596,9 +624,19 @@ async function copyViewSql(): Promise<void> {
 
 function openViewInEditor(): void {
   if (!sqlText.value.trim()) return
-  const qid = queries.create({ sql: sqlText.value, name: props.table.name })
+  const qid = queries.create({ sql: sqlText.value, name: props.table.name, params: { ...paramFields.value } })
   void navigateTo(`/c/${props.connectionId}/${encodeURIComponent(props.schema)}/q/${qid}`)
 }
+
+/** The bar's secondary actions, behind the Run button's arrow. */
+const sqlMenu = computed<MenuItem[]>(() => [
+  { label: t('query.format'), icon: 'lucide:align-left', kbd: shortcutLabel('shift+alt+f'), testId: 'format', onSelect: () => sqlEditor.value?.format() },
+  ...(edited.value ? [{ label: t('grid.sqlReset'), icon: 'lucide:rotate-ccw', testId: 'reset-sql', onSelect: resetSql }] : []),
+  { label: t('query.copy'), icon: 'lucide:copy', testId: 'copy-sql', disabled: !sqlText.value, onSelect: () => void copyViewSql() },
+  { label: t('grid.openInEditor'), icon: 'lucide:terminal', testId: 'open-in-editor', disabled: !sqlText.value.trim(), onSelect: openViewInEditor },
+  { label: '', separator: true },
+  { label: t('query.alert.toggle'), checked: queries.alertBeforeRun, testId: 'alert-before-run', onSelect: () => (queries.alertBeforeRun = !queries.alertBeforeRun) },
+])
 
 const adhocColumns = computed(() => (adhoc.value?.statement.columns ?? []).map(resultColumn))
 
@@ -784,14 +822,7 @@ onMounted(() => state.start())
         <span class="text-xs font-medium text-fg-muted">{{ t('grid.sqlTitle') }}</span>
         <span class="text-[11px] text-fg-subtle">{{ edited ? t('grid.sqlEdited') : t('grid.sqlHint') }}</span>
         <div class="ml-auto flex items-center gap-1">
-          <UiCheckbox v-model="queries.alertBeforeRun" class="mr-1 text-xs! text-fg-muted" :label="t('query.alert.toggle')" data-alert-before-run />
-          <UiButton v-if="running" size="sm" variant="danger" @click="cancelSql">{{ t('query.cancel') }}</UiButton>
-          <UiButton v-else size="sm" variant="primary" :disabled="!sqlText.trim()" data-run-view-sql @click="requestSql()">
-            <Icon name="lucide:play" class="size-3.5" />{{ t('query.run') }}
-          </UiButton>
-          <UiButton v-if="edited" size="sm" variant="ghost" @click="resetSql">{{ t('grid.sqlReset') }}</UiButton>
-          <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" :disabled="!sqlText" @click="copyViewSql" />
-          <UiIconButton icon="lucide:terminal" :label="t('grid.openInEditor')" size="sm" :disabled="!sqlText.trim()" data-open-in-editor @click="openViewInEditor" />
+          <RunButton :running="running" :disabled="!sqlText.trim()" :items="sqlMenu" data-run-view-sql @run="requestSql()" @cancel="cancelSql" />
           <UiIconButton icon="lucide:x" :label="t('grid.sqlHide')" size="sm" @click="ui.gridSql = false" />
         </div>
       </div>
@@ -809,6 +840,7 @@ onMounted(() => state.start())
           />
         </ClientOnly>
       </div>
+      <ParamStrip v-if="sqlParamNames.length > 0" ref="paramStrip" v-model="paramFields" class="rounded-b-md border-t border-b-0" :names="sqlParamNames" @run="requestSql()" />
     </div>
 
     <p v-if="readOnlyNotice" class="flex items-center gap-1.5 text-xs text-warning" data-readonly-notice>

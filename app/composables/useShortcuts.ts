@@ -77,3 +77,9 @@ export function useShortcutsRegistration(defs: ShortcutDef[]): void {
   onMounted(() => defs.forEach((d) => cleanups.push(registerShortcut(d))))
   onBeforeUnmount(() => cleanups.splice(0).forEach((c) => c()))
 }
+
+/** One-string label of a shortcut for a menu hint: `⌘⇧F` on macOS, `Ctrl+Shift+F` elsewhere. */
+export function shortcutLabel(keys: string): string {
+  const mac = isMac()
+  return formatShortcut(keys, mac).join(mac ? '' : '+')
+}

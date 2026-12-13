@@ -1,22 +1,30 @@
 <script setup lang="ts">
 import type { ConnectionView } from '#shared/types/connection'
 import type { ExplainResponse } from '#shared/types/explain'
-import type { QueryResponse, StatementResult } from '#shared/types/query'
+import type { StatementResult } from '#shared/types/query'
 import type { SavedQuery } from '#shared/types/saved-queries'
 import { resultColumn } from '#shared/result-columns'
 import { hasDanger } from '#shared/sql-risk'
 import { classifyStatement, splitStatements } from '#shared/sql-split'
+import { fieldsFromValues, paramNames, resolveParams, type ParamValue } from '#shared/sql-params'
 import { usePendingStore } from '~/stores/pending-changes'
 import { useWorkspaceStore } from '~/stores/workspace'
 import PendingBar from '~/components/grid/PendingBar.vue'
 import { formatResult, type ExportFormat } from '#shared/export-format'
 import { useSchemaStore } from '~/stores/schema'
 import { useQueriesStore } from '~/stores/queries'
+import { useUiStore } from '~/stores/ui'
 import SqlEditor from '~/components/query/SqlEditor.vue'
 import PlanTree from '~/components/query/PlanTree.vue'
 import QuerySidePanel from '~/components/query/QuerySidePanel.vue'
 import ResultGrid from '~/components/query/ResultGrid.vue'
 import RunConfirmDialog from '~/components/query/RunConfirmDialog.vue'
+import RunButton from '~/components/query/RunButton.vue'
+import ParamStrip from '~/components/query/ParamStrip.vue'
+import ResultChart from '~/components/query/ResultChart.vue'
+import { autoConfig, chartable, type ChartConfig } from '#shared/chart'
+import type { MenuItem } from '~/components/ui/menu'
+import { shortcutLabel } from '~/composables/useShortcuts'
 
 const route = useRoute()
 const id = route.params.connectionId as string
@@ -27,6 +35,7 @@ const { number } = useFormat()
 const toast = useToast()
 const store = useSchemaStore()
 const queries = useQueriesStore()
+const queryTabs = useQueryTabs()
 queries.hydrate()
 const draft = queries.ensure(qid)
 const sqlHistory = useSqlHistory(id)
@@ -44,19 +53,40 @@ const readonly = computed(() => !!view.value && (view.value.readonly || view.val
 
 const editor = ref<InstanceType<typeof SqlEditor> | null>(null)
 const sidePanel = ref<InstanceType<typeof QuerySidePanel> | null>(null)
-const showPanel = ref(true)
+const ui = useUiStore()
 
 // ---- running -----------------------------------------------------------------------------------
-const result = ref<QueryResponse | null>(null)
-const running = ref(false)
-const queryId = ref<string | null>(null)
-const failure = ref<string | null>(null)
-const errorLine = ref<number | null>(null)
-const activeTab = ref<number | 'plan'>(0)
-const lastRun = ref<{ sql: string; limit: number } | null>(null)
+// The run state outlives this page: leaving the tab and coming back (or a statement finishing while
+// it is out of sight) keeps the results, plan, errors and the selected result tab.
+const run = queries.runState(qid)
+const result = toRef(run, 'result')
+const running = toRef(run, 'running')
+const queryId = toRef(run, 'queryId')
+const failure = toRef(run, 'failure')
+const errorLine = toRef(run, 'errorLine')
+const activeTab = toRef(run, 'activeTab')
+const lastRun = toRef(run, 'lastRun')
 const pendingConfirm = ref<{ sql: string; kinds: string[] } | null>(null)
 /** SQL waiting for the "Alert before run" confirmation. */
 const alertSql = ref<string | null>(null)
+
+// ---- parameters: `:name` fields, shown only when the SQL has some -------------------------------
+const paramStrip = ref<InstanceType<typeof ParamStrip> | null>(null)
+const names = computed(() => paramNames(draft.sql, dialect.value))
+const paramFields = computed({
+  get: () => draft.params ?? {},
+  set: (v) => (draft.params = v),
+})
+/**
+ * The values `sql` needs: `{}` without parameters, `null` when a field is not filled (the strip
+ * focuses it, so the run stops there instead of opening a dialog).
+ */
+function paramsFor(sql: string): Record<string, ParamValue> | null {
+  const res = resolveParams(paramNames(sql, dialect.value), draft.params ?? {})
+  if ('values' in res) return res.values
+  void nextTick(() => paramStrip.value?.focus(res.missing))
+  return null
+}
 
 const newQueryId = () => `q${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`
 
@@ -70,6 +100,8 @@ function lineOfError(message: string, sql: string): number | null {
 
 async function execute(sql: string, confirmWrites = false, keepTab = false): Promise<void> {
   if (!sql.trim() || running.value) return
+  const params = paramsFor(sql)
+  if (!params) return
   running.value = true
   failure.value = null
   errorLine.value = null
@@ -85,6 +117,7 @@ async function execute(sql: string, confirmWrites = false, keepTab = false): Pro
         timeoutMs: queries.timeoutMs,
         queryId: queryId.value,
         confirmWrites: confirmWrites || undefined,
+        params: Object.keys(params).length > 0 ? params : undefined,
       },
     })
     result.value = res
@@ -123,6 +156,7 @@ async function cancel(): Promise<void> {
  */
 function request(sql: string): void {
   if (!sql.trim() || running.value) return
+  if (!paramsFor(sql)) return
   if (queries.alertBeforeRun || hasDanger(sql, dialect.value)) alertSql.value = sql
   else void execute(sql)
 }
@@ -133,10 +167,12 @@ const runAll = () => request(draft.sql)
 const pendingStore = usePendingStore()
 const workspace = useWorkspaceStore()
 const tabId = computed(() => workspace.active?.id ?? '_')
+// A tab is dirty with pending result edits, or when a named (saved) query differs from what is saved:
+// closing it then asks first.
 watch(
-  () => pendingStore.count(tabId.value),
-  (n) => {
-    if (workspace.active) workspace.setDirty(workspace.active.id, n > 0)
+  () => pendingStore.count(tabId.value) > 0 || queries.isModified(draft),
+  (dirty) => {
+    if (workspace.active) workspace.setDirty(workspace.active.id, dirty)
   },
   { immediate: true },
 )
@@ -154,20 +190,22 @@ watch(
 )
 
 // ---- explain -----------------------------------------------------------------------------------
-const plan = ref<ExplainResponse | null>(null)
+const plan = toRef(run, 'plan')
 const explaining = ref(false)
-const planView = ref<'tree' | 'raw'>('tree')
+const planView = toRef(run, 'planView')
 const confirmAnalyze = ref(false)
 
 async function explain(analyze: boolean): Promise<void> {
   const sql = editor.value?.currentSql() ?? draft.sql
   if (!sql.trim()) return
+  const params = paramsFor(sql)
+  if (!params) return
   explaining.value = true
   failure.value = null
   try {
     plan.value = await $fetch<ExplainResponse>(`/api/c/${id}/explain`, {
       method: 'POST',
-      body: { sql, schema: schemaName, analyze },
+      body: { sql, schema: schemaName, analyze, params: Object.keys(params).length > 0 ? params : undefined },
     })
     activeTab.value = 'plan'
   } catch (err) {
@@ -177,6 +215,17 @@ async function explain(analyze: boolean): Promise<void> {
     explaining.value = false
   }
 }
+// Secondary run actions live behind the Run button's arrow; their shortcuts are unchanged.
+const runMenu = computed<MenuItem[]>(() => [
+  { label: t('query.runAll'), icon: 'lucide:list-video', kbd: shortcutLabel('mod+shift+enter'), testId: 'run-all', disabled: running.value, onSelect: runAll },
+  { label: t('query.explain.run'), icon: 'lucide:git-fork', testId: 'explain', disabled: running.value, onSelect: () => void explain(false) },
+  ...(dialect.value !== 'sqlite'
+    ? [{ label: t('query.explain.analyze'), icon: 'lucide:gauge', testId: 'explain-analyze', disabled: running.value || explaining.value, onSelect: () => (confirmAnalyze.value = true) }]
+    : []),
+  { label: t('query.format'), icon: 'lucide:align-left', kbd: shortcutLabel('shift+alt+f'), testId: 'format', onSelect: () => editor.value?.format() },
+  { label: '', separator: true },
+  { label: t('query.alert.toggle'), checked: queries.alertBeforeRun, testId: 'alert-before-run', onSelect: () => (queries.alertBeforeRun = !queries.alertBeforeRun) },
+])
 const planTotal = computed(() => {
   const root = plan.value?.plan
   return root ? (root.timeMs ?? root.cost) : null
@@ -189,6 +238,24 @@ const current = computed<StatementResult | null>(() =>
   typeof activeTab.value === 'number' ? (result.value?.statements[activeTab.value] ?? null) : null,
 )
 const currentColumns = computed(() => (current.value?.columns ?? []).map(asColumn))
+// ---- chart view: offered only when the result has a numeric column -----------------------------
+const canChart = computed(() => {
+  const s = current.value
+  return !!s && s.status === 'ok' && s.columns.length > 0 && chartable(currentColumns.value, s.rows)
+})
+const showChart = computed(() => draft.view === 'chart' && canChart.value)
+const chartModel = computed({
+  get: () => draft.chart ?? null,
+  set: (v: ChartConfig | null) => (draft.chart = v),
+})
+/** What a save stores: the chart in use (its automatic choices made explicit), or null for the grid. */
+function chartToSave(): ChartConfig | null {
+  if (draft.view !== 'chart') return null
+  if (draft.chart) return draft.chart
+  const s = current.value
+  return s && canChart.value ? autoConfig(currentColumns.value, s.rows) : null
+}
+
 const tabLabel = (s: StatementResult) => `${s.index + 1} · ${s.sql.replace(/\s+/g, ' ').slice(0, 22)}`
 const statusTone = (s: StatementResult) => (s.status === 'ok' ? 'text-success' : s.status === 'skipped' ? 'text-fg-subtle' : 'text-danger')
 
@@ -201,8 +268,14 @@ function exportCurrent(format: ExportFormat): void {
 async function exportAll(format: ExportFormat): Promise<void> {
   const s = current.value
   if (!s) return
+  const params = paramsFor(s.sql)
+  if (!params) return
   try {
-    await downloadFrom(`/api/c/${id}/export`, { sql: s.sql, schema: schemaName, format }, `query.${format}`)
+    await downloadFrom(
+      `/api/c/${id}/export`,
+      { sql: s.sql, schema: schemaName, format, params: Object.keys(params).length > 0 ? params : undefined },
+      `query.${format}`,
+    )
   } catch {
     toast.push({ kind: 'error', title: t('query.exportFailed') })
   }
@@ -223,7 +296,7 @@ const saveGlobal = ref(false)
 async function save(): Promise<void> {
   if (!draft.sql.trim()) return
   if (draft.savedId) {
-    await $fetch<SavedQuery>(`/api/saved-queries/${draft.savedId}`, { method: 'PATCH', body: { sql: draft.sql } })
+    await $fetch<SavedQuery>(`/api/saved-queries/${draft.savedId}`, { method: 'PATCH', body: { sql: draft.sql, chart: chartToSave() } })
     draft.savedSql = draft.sql
     toast.push({ kind: 'success', title: t('query.saved') })
     void sidePanel.value?.refresh()
@@ -237,7 +310,7 @@ async function confirmSave(): Promise<void> {
   if (!name) return
   const created = await $fetch<SavedQuery>('/api/saved-queries', {
     method: 'POST',
-    body: { name, sql: draft.sql, connectionId: saveGlobal.value ? null : id },
+    body: { name, sql: draft.sql, connectionId: saveGlobal.value ? null : id, chart: chartToSave() },
   })
   Object.assign(draft, { savedId: created.id, name: created.name, savedSql: created.sql })
   saveOpen.value = false
@@ -245,16 +318,33 @@ async function confirmSave(): Promise<void> {
   void sidePanel.value?.refresh()
 }
 
-async function openFromPanel(p: { sql: string; savedId?: string; name?: string }, run = false): Promise<void> {
-  // A saved query or history entry opens in the current tab when it is empty, otherwise in a new one.
-  // With `run`, the statement executes in the tab where it ends up, so its result is the one on screen.
-  if (!draft.sql.trim()) {
-    Object.assign(draft, { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null })
-    if (run) void runCurrent(p.sql)
+async function openFromPanel(
+  p: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null; chart?: ChartConfig | null },
+  runIt = false,
+): Promise<void> {
+  // A saved query lives in one tab: this one when it is already bound to it, else the tab that holds
+  // it, so saving always updates the query that exists. Otherwise it opens in the current tab when
+  // that is empty, or in a new one. With `runIt` the statement executes in the tab where it ends up,
+  // so its result is the one on screen.
+  if (p.savedId) {
+    if (draft.savedId === p.savedId) {
+      if (runIt) void runCurrent(draft.sql)
+      return
+    }
+    const open = queryTabs.tabOfSaved(id, p.savedId)
+    if (open) return queryTabs.focusTab(open, runIt)
+  }
+  // A history entry brings back the values it ran with; the draft's own fields win for other names.
+  const params = p.params ? { ...draft.params, ...fieldsFromValues(p.params) } : draft.params
+  // A saved query brings its chart back: it opens in the chart view.
+  const chart = p.savedId ? { chart: p.chart ?? null, view: p.chart ? ('chart' as const) : ('grid' as const) } : {}
+  const init = { sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null, params, ...chart }
+  if (!draft.sql.trim() && !draft.savedId) {
+    Object.assign(draft, init)
+    if (runIt) void runCurrent(p.sql)
     return
   }
-  const newId = queries.create({ sql: p.sql, savedId: p.savedId ?? null, name: p.name ?? '', savedSql: p.savedId ? p.sql : null })
-  await navigateTo({ path: `/c/${id}/${encodeURIComponent(schemaName)}/q/${newId}`, query: run ? { run: '1' } : undefined })
+  await queryTabs.openDraft(id, schemaName, init, runIt)
 }
 
 // A tab opened by "Run again" runs its statement once it is mounted, then drops the flag from the URL.
@@ -294,21 +384,7 @@ const timeoutText = computed({
         <HelpHint v-if="readonly" id="sql.readonly" />
 
         <div class="ml-3 flex items-center gap-1">
-          <UiButton v-if="!running" size="sm" variant="primary" data-run @click="runCurrent()">
-            <Icon name="lucide:play" class="size-3.5" />{{ t('query.run') }}
-            <UiKbd>⌘↵</UiKbd>
-          </UiButton>
-          <UiButton v-else size="sm" variant="danger" data-cancel @click="cancel">
-            <Icon name="lucide:square" class="size-3.5" />{{ t('query.cancel') }}
-          </UiButton>
-          <UiButton size="sm" :disabled="running" data-run-all @click="runAll">{{ t('query.runAll') }}<UiKbd>⌘⇧↵</UiKbd></UiButton>
-          <UiButton size="sm" :loading="explaining" :disabled="running" data-explain @click="explain(false)">{{ t('query.explain.run') }}</UiButton>
-          <UiButton v-if="dialect !== 'sqlite'" size="sm" :disabled="running || explaining" data-explain-analyze @click="confirmAnalyze = true">
-            {{ t('query.explain.analyze') }}
-          </UiButton>
-          <UiButton size="sm" variant="ghost" @click="editor?.format()">{{ t('query.format') }}</UiButton>
-          <UiCheckbox v-model="queries.alertBeforeRun" class="ml-2 text-xs! text-fg-muted" :label="t('query.alert.toggle')" data-alert-before-run />
-          <HelpHint id="sql.alertBeforeRun" />
+          <RunButton :running="running" :loading="explaining" :items="runMenu" kbd="⌘↵" @run="runCurrent()" @cancel="cancel" />
         </div>
 
         <div class="ml-auto flex items-center gap-1">
@@ -325,7 +401,15 @@ const timeoutText = computed({
               </div>
             </div>
           </UiPopover>
-          <UiIconButton icon="lucide:panel-right" :label="t('query.togglePanel')" size="sm" @click="showPanel = !showPanel" />
+          <UiIconButton
+            icon="lucide:panel-right"
+            :label="t('query.togglePanel')"
+            size="sm"
+            :class="ui.queryPanel && 'bg-surface text-fg'"
+            :aria-pressed="ui.queryPanel"
+            data-toggle-query-panel
+            @click="ui.queryPanel = !ui.queryPanel"
+          />
         </div>
       </header>
 
@@ -345,6 +429,7 @@ const timeoutText = computed({
           />
         </ClientOnly>
       </div>
+      <ParamStrip v-if="names.length > 0" ref="paramStrip" v-model="paramFields" :names="names" @run="runCurrent()" />
       <div
         class="h-1 shrink-0 cursor-row-resize border-y border-border bg-bg-subtle hover:bg-accent/40"
         role="separator"
@@ -415,7 +500,10 @@ const timeoutText = computed({
 
         <!-- One result set -->
         <template v-else-if="current">
-          <div v-if="current.status === 'ok' && current.columns.length > 0" class="min-h-0 flex-1">
+          <div v-if="showChart" class="min-h-0 flex-1">
+            <ResultChart v-model="chartModel" :columns="currentColumns" :rows="current.rows" :file-name="draft.name || 'query'" />
+          </div>
+          <div v-else-if="current.status === 'ok' && current.columns.length > 0" class="min-h-0 flex-1">
             <ResultGrid
               :key="`${current.sql}-${current.index}`"
               :connection-id="id"
@@ -442,8 +530,23 @@ const timeoutText = computed({
               {{ t('query.truncated', { count: number(lastRun?.limit ?? queries.limit) }) }}
             </span>
             <span v-for="n in current.notices" :key="n" class="truncate text-fg-subtle">{{ n }}</span>
+            <div v-if="canChart" class="ml-auto flex items-center rounded-md border border-border p-px" role="radiogroup" :aria-label="t('query.chart.view')" data-view-toggle>
+              <button
+                v-for="v in (['grid', 'chart'] as const)"
+                :key="v"
+                type="button"
+                role="radio"
+                :aria-checked="(showChart ? 'chart' : 'grid') === v"
+                class="inline-flex h-5 items-center gap-1 rounded-sm px-1.5"
+                :class="(showChart ? 'chart' : 'grid') === v ? 'bg-surface text-fg' : 'hover:text-fg'"
+                :data-view="v"
+                @click="draft.view = v"
+              >
+                <Icon :name="v === 'grid' ? 'lucide:table-2' : 'lucide:chart-column'" class="size-3" />{{ t(`query.chart.views.${v}`) }}
+              </button>
+            </div>
             <UiDropdownMenu v-if="current.status === 'ok' && current.columns.length > 0" :items="exportMenu">
-              <button type="button" class="ml-auto inline-flex h-6 items-center gap-1 rounded-md border border-border px-2 hover:bg-surface hover:text-fg" data-export-result>
+              <button type="button" class="inline-flex h-6 items-center gap-1 rounded-md border border-border px-2 hover:bg-surface hover:text-fg" :class="!canChart && 'ml-auto'" data-export-result>
                 <Icon name="lucide:download" class="size-3" />{{ t('query.export') }}
               </button>
             </UiDropdownMenu>
@@ -453,12 +556,12 @@ const timeoutText = computed({
     </div>
 
     <QuerySidePanel
-      v-if="showPanel"
+      v-if="ui.queryPanel"
       ref="sidePanel"
       :connection-id="id"
       :active-saved-id="draft.savedId"
       @open="openFromPanel"
-      @rerun="(sql) => openFromPanel({ sql }, true)"
+      @rerun="(payload) => openFromPanel(payload, true)"
     />
 
     <UiDialog :open="!!pendingConfirm" :title="t('query.confirmTitle')" :description="t('query.confirmProd')" @update:open="(v) => !v && (pendingConfirm = null)">

@@ -18,9 +18,19 @@ Tabelas com chave primária, ou com um índice único cujas colunas são todas `
 
 Dê um duplo clique numa célula, ou selecione e aperte **Enter** ou **F2**. O editor segue o tipo da coluna: texto, número, seletores de data e hora, um select para enums e um alternador para booleanos (passa por *verdadeiro*, *falso* e *NULL*). Valores JSON e arrays abrem num diálogo que valida a sintaxe enquanto você digita. **Enter** confirma e desce, **Tab** confirma e avança, **Esc** cancela. Entradas inválidas, como texto numa coluna numérica, são recusadas com uma mensagem e nada muda.
 
-Clique com o botão direito numa célula para **Definir NULL** ou **Definir DEFAULT**, desfazer aquela célula ou a linha inteira, duplicar ou excluir a linha. Uma célula de chave estrangeira abre um seletor que busca na tabela relacionada pela coluna de exibição, com uma prévia do registro.
+Clique com o botão direito numa célula para abrir o menu dela, agrupado em copiar e filtrar, abrir e editar (**Definir NULL**, **Definir DEFAULT**, desfazer aquela célula ou a linha inteira), **Gerar ▸** (as funções de valor que a coluna aceita: `uuid()`, `cuid()`, `ulid()`, `nanoid()`, `now()`, ...) e a linha (duplicar, excluir). Cada item mostra seu atalho, quando tem um. Uma célula de chave estrangeira abre um seletor que busca na tabela relacionada pela coluna de exibição, com uma prévia do registro.
 
 Uma célula alterada fica destacada, e passar o mouse mostra o valor que ela tinha antes. Voltar a célula ao valor original remove a alteração.
+
+## Valores JSON {#json}
+
+Colunas JSON e array abrem num diálogo grande: duplo clique na célula, **Enter**, **Abrir visualizador** no menu da célula, ou o ícone de expandir que aparece ao passar o mouse na célula (ou no campo do painel do registro). Arraste o canto inferior direito para redimensionar, ou use o ícone de tela cheia.
+
+- **Texto** é um editor de código: folding, pares de colchetes e validação enquanto você digita. Quando o JSON não é válido, o erro diz onde (clique para ir até lá) e **Aplicar** fica desligado.
+- **Árvore** mostra o documento como ele está agora, com os tipos em cores. Passe o mouse num nó para copiar o valor ou o caminho (`$.items[0].name`). Arrays e objetos grandes listam os filhos de 200 em 200.
+- **Formatar** (⇧⌥F) e **Copiar** / **Copiar compactado** ficam no menu **⋯**.
+
+Em tabelas só leitura, views, conexões só leitura e resultados SQL o mesmo diálogo abre sem **Aplicar**: dá para ler, formatar e copiar.
 
 ## Adicionando e excluindo linhas
 
@@ -49,3 +59,14 @@ Registros inválidos são listados antes de qualquer coisa rodar; corrija o arqu
 
 > [!NOTE]
 > No Postgres, importar ids numa coluna `serial` ou identity não avança a sequence. Rode `SELECT setval(pg_get_serial_sequence('tabela', 'id'), max(id)) FROM tabela` depois, ou as novas linhas vão colidir com as importadas.
+
+## Gerando dados falsos {#fake-data}
+
+**Gerar dados…** (no menu **Mais** `⋯` da barra, ao lado de Importar; também no menu de clique direito da tabela na barra lateral e no ⌘K) preenche uma tabela editável com linhas realistas. Não aparece em conexões `prod` nem somente leitura.
+
+- O diálogo abre com a quantidade de linhas (até 10 000) e uma prévia das 5 primeiras. **Nova amostra** sorteia outra.
+- Cada coluna ganha um gerador deduzido do nome e do tipo: `email`, nomes, `phone`, `url`, cidades, `created_at` e outras datas, valores de enum, números, booleanos, UUIDs, JSON simples. Colunas identity, auto-increment e calculadas ficam com o banco.
+- Chaves estrangeiras só usam chaves que existem na tabela pai (até 5000 são lidas). Uma chave estrangeira obrigatória cuja tabela pai está vazia bloqueia a execução e avisa; uma chave 1:1 usa cada pai uma vez.
+- Colunas únicas continuam únicas: um valor repetido ganha um sufixo (`-2`) ou um passo.
+- **Ajustar colunas** troca o gerador de uma coluna, a fração de NULLs, um valor fixo, ou **Pular** para o default da coluna preencher.
+- As linhas vão em lotes de 1000, cada lote verificado pelo servidor antes (nada é gravado se um falhar) e depois gravado em transação própria, como no Importar.

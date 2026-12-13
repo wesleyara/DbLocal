@@ -1,3 +1,5 @@
+import type { ParamValue } from '../sql-params'
+
 /** What a statement does, as far as a leading-keyword heuristic can tell. The UI asks for confirmation on `write` and `ddl`. */
 export type StatementKind = 'read' | 'write' | 'ddl' | 'other'
 
@@ -19,6 +21,8 @@ export interface QueryRequest {
   queryId?: string
   /** Statements of kind `write` or `ddl` need this on `prod` connections. */
   confirmWrites?: boolean
+  /** Values of `:name` placeholders; each statement is sent the ones it uses, as driver parameters. */
+  params?: Record<string, ParamValue>
 }
 
 export interface QueryColumn {

@@ -1,6 +1,6 @@
 {
   "name": "dblocal",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "license": "MIT",
   "description": "Local database browser with navigable relations, a SQL editor and an ERD, for Postgres, MySQL and SQLite.",
   "bin": {
@@ -47,6 +47,7 @@
     "release:major": "node scripts/release.mjs major"
   },
   "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
     "@iconify-json/lucide": "^1.2.143",
     "@libsql/client": "^0.18.0",
     "@nuxt/eslint": "^1.17.0",

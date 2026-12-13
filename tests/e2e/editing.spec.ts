@@ -16,11 +16,11 @@ function seed(): void {
     drop table if exists orders;
     drop table if exists loose;
     drop table if exists users;
-    create table users (id integer primary key, name text not null, email text unique, active boolean not null default 1, born date);
+    create table users (id integer primary key, name text not null, email text unique, active boolean not null default 1, born date, meta json);
     create table orders (id integer primary key, user_id integer references users(id) on delete cascade, note text default 'none');
     create table loose (label text, value text);
     create view user_names as select id, name from users;
-    insert into users (id, name, email, born) values (1, 'Ana Souza', 'ana@x.test', '1990-05-06'), (2, 'Bruno Lima', 'bruno@x.test', null), (3, 'Carla Dias', 'carla@x.test', null);
+    insert into users (id, name, email, born, meta) values (1, 'Ana Souza', 'ana@x.test', '1990-05-06', '{"plan":"free","tags":["a","b"]}'), (2, 'Bruno Lima', 'bruno@x.test', null, null), (3, 'Carla Dias', 'carla@x.test', null, null);
     insert into orders (id, user_id, note) values (10, 1, 'first'), (11, 1, 'second'), (12, 2, 'third');
     insert into loose values ('a', 'b');
   `)
@@ -274,4 +274,68 @@ test('Import reads a CSV, lists invalid records and upserts the rest by key', as
   await expect(cell(page, 3, 1)).toContainText('Dora')
   // The sidebar counts the table again after the import.
   await expect(page.locator('[data-row-key="users"]')).toContainText('4')
+})
+
+test('the cell menu groups value functions under Generate and the SQL bar keeps its actions behind Run', async ({ page }) => {
+  await open(page, ids.rw!, 'users')
+  // `born` is a date column: Generate ▸ offers now() only.
+  await cell(page, 1, 4).click({ button: 'right' })
+  await page.locator('[data-menu-item="generate"]').hover()
+  await expect(page.locator('[data-menu-item^="generate-"]')).toHaveCount(1)
+  await expect(page.locator('[data-menu-item="generate-now"]')).toBeVisible()
+  // Keyboard into the submenu: a pointer jump across the parent menu can close it before the click.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-pending-count]')).toContainText('1')
+
+  // Show SQL: Format, Copy, Open in the SQL editor and "Alert before run" live in the Run menu.
+  await page.locator('[data-toggle-tools]').click()
+  await page.locator('[data-toggle-sql]').click()
+  await page.locator('[data-view-sql] [data-run-menu]').click()
+  for (const id of ['format', 'copy-sql', 'open-in-editor', 'alert-before-run']) {
+    await expect(page.locator(`[data-menu-item="${id}"]`)).toBeVisible()
+  }
+})
+
+/** Replaces the whole Monaco document by pasting (typing would trigger auto-closing quotes). */
+async function pasteInto(page: Page, text: string): Promise<void> {
+  await page.evaluate((value) => navigator.clipboard.writeText(value), text)
+  await page.keyboard.press('Control+a')
+  await page.keyboard.press('Control+v')
+}
+
+test('a JSON column opens in the large editor, is validated, applied and saved', async ({ page, request }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page, ids.rw!, 'users')
+  await cell(page, 0, 5).dblclick()
+  const editor = page.locator('[data-json-editor]')
+  await expect(editor.locator('.view-lines')).toContainText('"plan": "free"')
+  await editor.locator('.view-lines').click()
+  await pasteInto(page, '{"plan": "pro", ')
+  await expect(page.locator('[data-value-error]')).toBeVisible()
+  await expect(page.locator('[data-value-apply]')).toBeDisabled()
+  await pasteInto(page, '{"plan": "pro", "seats": 3}')
+  await expect(page.locator('[data-value-error]')).toHaveCount(0)
+  // The tree shows the text as it is now.
+  await page.locator('[data-json-tab="tree"]').click()
+  await expect(page.locator('[data-json-node="$.seats"]')).toContainText('3')
+  await page.locator('[data-value-apply]').click()
+  await expect(page.locator('[data-pending-count]')).toContainText('1')
+  await page.locator('[data-save]').click()
+  await expect(page.locator('[data-pending-count]')).toHaveCount(0)
+  const saved = (await rows(request, ids.rw!, 'users'))[0]!.meta
+  expect(typeof saved === 'string' ? JSON.parse(saved) : saved).toEqual({ plan: 'pro', seats: 3 })
+})
+
+test('on a read-only connection the JSON viewer reads and copies, with nothing to apply', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page, ids.ro!, 'users')
+  await cell(page, 0, 5).hover()
+  await cell(page, 0, 5).locator('[data-json-expand]').click()
+  await expect(page.locator('[data-json-editor] .view-lines')).toContainText('"tags"')
+  await expect(page.locator('[data-value-apply]')).toHaveCount(0)
+  await page.locator('[data-json-tab="tree"]').click()
+  await page.locator('[data-json-node="$.tags[1]"]').hover()
+  await page.locator('[data-json-node="$.tags[1]"] [data-json-copy-path]').first().click()
+  await expect(page.getByText('Path copied').first()).toBeVisible()
 })

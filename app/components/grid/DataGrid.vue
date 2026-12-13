@@ -8,8 +8,9 @@ import { parseInput } from '#shared/edit-values'
 import CellValue from './cells/CellValue.vue'
 import CellEditor from './editors/CellEditor.vue'
 import ValueDialog from './editors/ValueDialog.vue'
-import JsonTree from './JsonTree.vue'
 import { metaOf } from './row-meta'
+import { joinGroups, type MenuItem } from '~/components/ui/menu'
+import { shortcutLabel } from '~/composables/useShortcuts'
 
 const ROW_HEIGHT = 28
 const HEADER_HEIGHT = 40
@@ -561,66 +562,76 @@ const menuItems = computed(() => {
     const name = leafColumns.value[target.col]?.id ?? ''
     const kind = kindByName.value.get(name)
     const value = valueAt(target.row, target.col)
-    const items = [{ label: t('grid.copyValue'), icon: 'lucide:copy', onSelect: () => copyText(textOf(value)) }]
+    // Groups: copy / filter · open / edit · generate ▸ · row. Empty groups leave no separator.
+    const copy: MenuItem[] = [{ label: t('grid.copyValue'), icon: 'lucide:copy', kbd: shortcutLabel('mod+c'), onSelect: () => copyText(textOf(value)) }]
     if (kind === 'uuid' && value !== null && value !== undefined) {
-      items.push({ label: t('grid.copyUuid'), icon: 'lucide:fingerprint', onSelect: () => copyText(String(value)) })
+      copy.push({ label: t('grid.copyUuid'), icon: 'lucide:fingerprint', onSelect: () => copyText(String(value)) })
     }
     if (filterableName(name, kind)) {
-      items.push({ label: t('grid.filterByThisValue'), icon: 'lucide:filter', onSelect: () => emit('filterByValue', name, value) })
+      copy.push({ label: t('grid.filterByThisValue'), icon: 'lucide:filter', kbd: 'F', onSelect: () => emit('filterByValue', name, value) })
     }
     const original = modelRows.value[target.row]?.original as Record<string, unknown> | undefined
-    if (original) items.push({ label: t('record.open'), icon: 'lucide:panel-right-open', onSelect: () => emit('openRow', original) })
+    const edit: MenuItem[] = []
+    const generate: MenuItem[] = []
+    const row: MenuItem[] = []
+    if (original) edit.push({ label: t('record.open'), icon: 'lucide:panel-right-open', kbd: 'Space', onSelect: () => emit('openRow', original) })
+    const jsonCell = isJsonColumn(name) && value !== null && value !== undefined
+    if (jsonCell) {
+      edit.push({ label: t('json.openViewer'), icon: 'lucide:braces', kbd: 'Enter', testId: 'open-viewer', onSelect: () => openViewer(target.row, target.col) })
+    }
     const column = columnAt(target.col)
     if (props.editable && original && column && !isRelationColumn(column.name)) {
       const meta = metaOf(original)
       const deleted = meta?.state === 'deleted'
-      const edits: typeof items = []
       if (canEditCell(target.row, target.col)) {
-        if (column.kind !== 'binary') {
-          edits.push({ label: t('edit.editValue'), icon: 'lucide:pencil', onSelect: () => startEdit(target.row, target.col) })
+        if (column.kind !== 'binary' && !jsonCell) {
+          edit.push({ label: t('edit.editValue'), icon: 'lucide:pencil', kbd: 'Enter', onSelect: () => startEdit(target.row, target.col) })
         }
         if (column.nullable) {
-          edits.push({ label: t('edit.setNull'), icon: 'lucide:circle-slash', onSelect: () => setCellValue(target.row, target.col, null) })
-        }
-        for (const fn of functionsFor(column)) {
-          const parsed = parseInput(column, `${fn}()`)
-          if (!parsed.ok) continue
-          edits.push({
-            label: t('edit.generate', { fn: `${fn}()` }),
-            icon: 'lucide:wand-sparkles',
-            onSelect: () => setCellValue(target.row, target.col, parsed.value),
-          })
+          edit.push({ label: t('edit.setNull'), icon: 'lucide:circle-slash', onSelect: () => setCellValue(target.row, target.col, null) })
         }
         const defaultable = column.default !== null || column.nullable
         if (defaultable && (props.dialect !== 'sqlite' || meta?.state === 'new')) {
-          edits.push({
+          edit.push({
             label: t('edit.setDefault'),
             icon: 'lucide:rotate-ccw',
             onSelect: () => setCellValue(target.row, target.col, { $default: true }),
           })
         }
+        for (const fn of functionsFor(column)) {
+          const parsed = parseInput(column, `${fn}()`)
+          if (!parsed.ok) continue
+          generate.push({
+            label: `${fn}()`,
+            testId: `generate-${fn}`,
+            onSelect: () => setCellValue(target.row, target.col, parsed.value),
+          })
+        }
       }
       const wasChanged = meta?.changed[column.name]
       if (wasChanged) {
-        edits.push({
+        edit.push({
           label: t('edit.undoCell'),
           icon: 'lucide:undo-2',
           onSelect: () => emit('edit', original, column.name, wasChanged.original),
         })
       }
       if (meta && (meta.state || Object.keys(meta.changed).length)) {
-        edits.push({ label: t('edit.undoRow'), icon: 'lucide:undo-2', onSelect: () => emit('undoRow', original) })
+        edit.push({ label: t('edit.undoRow'), icon: 'lucide:undo-2', kbd: shortcutLabel('mod+z'), onSelect: () => emit('undoRow', original) })
       }
       if (meta?.state !== 'new') {
-        edits.push({ label: t('edit.duplicateRow'), icon: 'lucide:copy-plus', onSelect: () => emit('duplicateRow', original) })
+        row.push({ label: t('edit.duplicateRow'), icon: 'lucide:copy-plus', onSelect: () => emit('duplicateRow', original) })
       }
-      edits.push(
+      row.push(
         deleted
           ? { label: t('edit.restoreRow'), icon: 'lucide:archive-restore', onSelect: () => emit('restoreRows', selectedRows()) }
-          : { label: t('edit.deleteRow'), icon: 'lucide:trash-2', onSelect: () => emit('deleteRows', selectedRows().length ? selectedRows() : [original]) },
+          : { label: t('edit.deleteRow'), icon: 'lucide:trash-2', danger: true, kbd: 'Del', onSelect: () => emit('deleteRows', selectedRows().length ? selectedRows() : [original]) },
       )
-      items.push(...edits)
     }
+    const generateGroup: MenuItem[] = generate.length
+      ? [{ label: t('edit.generateMenu'), icon: 'lucide:wand-sparkles', testId: 'generate', children: generate }]
+      : []
+    const items = joinGroups([copy, edit, generateGroup, row])
     return items
   }
   const name = target.name
@@ -653,10 +664,6 @@ const dialogColumn = ref<SchemaColumn | null>(null)
 const dialogValue = ref<unknown>(null)
 const dialogRow = ref<Record<string, unknown> | null>(null)
 
-const isTree = computed(() => {
-  const k = dialogColumn.value?.kind
-  return (k === 'json' || k === 'array') && typeof dialogValue.value === 'object' && dialogValue.value !== null
-})
 /** Plain text for everything that is not a tree: NULL, scalars, and binaries as their size. */
 const dialogText = computed(() => {
   const v = dialogValue.value
@@ -672,8 +679,26 @@ const dialogCanDownload = computed(
   () => dialogColumn.value?.kind === 'binary' && props.primaryKey.length > 0 && dialogValue.value !== null,
 )
 
+/** JSON and arrays open in the large viewer; anything else in the small value dialog. */
+const isJsonColumn = (name: string | undefined): boolean => {
+  const kind = name ? kindByName.value.get(name) : undefined
+  return kind === 'json' || kind === 'array'
+}
+const viewer = ref<{ open: boolean; column: SchemaColumn | null; value: unknown }>({ open: false, column: null, value: null })
+
+/** The JSON viewer: editable (same dialog as Enter) when the cell can be edited, read-only otherwise. */
+function openViewer(row: number, col: number): void {
+  if (canEditCell(row, col)) return startEdit(row, col)
+  const name = leafColumns.value[col]?.id
+  viewer.value = { open: true, column: props.columns.find((c) => c.name === name) ?? null, value: valueAt(row, col) }
+}
+
 function openValue(row: number, col: number): void {
   const name = leafColumns.value[col]?.id
+  if (isJsonColumn(name) || (typeof valueAt(row, col) === 'object' && valueAt(row, col) !== null)) {
+    viewer.value = { open: true, column: props.columns.find((c) => c.name === name) ?? null, value: valueAt(row, col) }
+    return
+  }
   dialogColumn.value = props.columns.find((c) => c.name === name) ?? null
   dialogValue.value = valueAt(row, col)
   dialogRow.value = (modelRows.value[row]?.original ?? null) as Record<string, unknown> | null
@@ -885,7 +910,7 @@ function downloadDialogValue(): void {
           v-for="pc in pinnedCols"
           :key="`pinned-${pc.id}`"
           role="gridcell"
-          class="absolute top-0 z-10 flex h-full min-w-0 items-center overflow-hidden border-r border-border bg-bg px-2"
+          class="group/cell absolute top-0 z-10 flex h-full min-w-0 items-center overflow-hidden border-r border-border bg-bg px-2"
           :class="[inRange(vr.index, pc.index) && 'bg-accent-soft', cellChanged(modelRows[vr.index]?.original, pc.id) && 'border-l-2 border-l-warning bg-warning-soft']"
           :data-r="vr.index"
           :data-c="pc.index"
@@ -913,12 +938,25 @@ function downloadDialogValue(): void {
               :kind="kindByName.get(pc.id) ?? 'other'"
             />
           </slot>
+          <button
+            v-if="isJsonColumn(pc.id) && !isEditing(vr.index, pc.index) && modelRows[vr.index]?.getAllCells()[pc.index]?.getValue() != null"
+            type="button"
+            class="absolute right-0.5 top-1/2 hidden size-5 -translate-y-1/2 items-center justify-center rounded-sm bg-surface text-fg-subtle shadow-sm hover:text-accent group-hover/cell:flex"
+            :aria-label="t('json.openViewer')"
+            :title="t('json.openViewer')"
+            data-json-expand
+            @mousedown.stop
+            @dblclick.stop
+            @click.stop="openViewer(vr.index, pc.index)"
+          >
+            <Icon name="lucide:maximize-2" class="size-3" />
+          </button>
         </div>
         <div
           v-for="vc in virtualCols"
           :key="String(vc.key)"
           role="gridcell"
-          class="absolute top-0 flex h-full min-w-0 items-center overflow-hidden border-r border-border/40 px-2"
+          class="group/cell absolute top-0 flex h-full min-w-0 items-center overflow-hidden border-r border-border/40 px-2"
           :class="[inRange(vr.index, vc.index) && 'bg-accent-soft', cellChanged(modelRows[vr.index]?.original, leafColumns[vc.index]!.id) && 'border-l-2 border-l-warning bg-warning-soft']"
           :data-r="vr.index"
           :data-c="vc.index"
@@ -946,6 +984,19 @@ function downloadDialogValue(): void {
               :kind="kindByName.get(leafColumns[vc.index]!.id) ?? 'other'"
             />
           </slot>
+          <button
+            v-if="isJsonColumn(leafColumns[vc.index]!.id) && !isEditing(vr.index, vc.index) && modelRows[vr.index]?.getAllCells()[vc.index]?.getValue() != null"
+            type="button"
+            class="absolute right-0.5 top-1/2 hidden size-5 -translate-y-1/2 items-center justify-center rounded-sm bg-surface text-fg-subtle shadow-sm hover:text-accent group-hover/cell:flex"
+            :aria-label="t('json.openViewer')"
+            :title="t('json.openViewer')"
+            data-json-expand
+            @mousedown.stop
+            @dblclick.stop
+            @click.stop="openViewer(vr.index, vc.index)"
+          >
+            <Icon name="lucide:maximize-2" class="size-3" />
+          </button>
         </div>
       </div>
     </div>
@@ -966,16 +1017,16 @@ function downloadDialogValue(): void {
     </div>
 
     <UiDialog v-model:open="dialogOpen" :title="dialogColumn?.name ?? ''" :description="dialogColumn?.nativeType">
-      <JsonTree v-if="isTree" :value="dialogValue" class="max-h-96 overflow-auto rounded-md border border-border bg-bg-subtle p-2" />
-      <pre v-else class="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-bg-subtle p-2 text-xs text-fg">{{ dialogText || t('grid.null') }}</pre>
+      <pre class="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-bg-subtle p-2 text-xs text-fg">{{ dialogText || t('grid.null') }}</pre>
       <template #footer>
-        <UiButton size="sm" variant="secondary" @click="copyText(dialogText || (isTree ? JSON.stringify(dialogValue) : ''))">{{ t('grid.copy') }}</UiButton>
+        <UiButton size="sm" variant="secondary" @click="copyText(dialogText)">{{ t('grid.copy') }}</UiButton>
         <UiButton v-if="dialogCanDownload" size="sm" variant="secondary" @click="downloadDialogValue">{{ t('grid.download') }}</UiButton>
         <UiButton v-if="dialogCanFilter" size="sm" variant="secondary" @click="filterByDialogValue">{{ t('grid.filterByValue') }}</UiButton>
       </template>
     </UiDialog>
 
     <ValueDialog v-model:open="editorDialog.open" :column="editorDialog.column" :value="editorDialog.value" @commit="onEditorDialogCommit" />
+    <ValueDialog v-model:open="viewer.open" :column="viewer.column" :value="viewer.value" readonly />
   </div>
   </UiContextMenu>
 </template>

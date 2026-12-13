@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { HistoryPage } from '#shared/types/saved-queries'
+import { fieldsFromValues, type ParamValue } from '#shared/sql-params'
 
 /** Query history of a connection, read-only, from the table view. Opening an entry creates a draft in the SQL editor. */
 const props = defineProps<{ connectionId: string; schema: string; table: string }>()
@@ -7,7 +8,7 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const { date } = useFormat()
 const toast = useToast()
-const queries = useQueriesStore()
+const queryTabs = useQueryTabs()
 
 const PAGE = 50
 const history = ref<HistoryPage>({ entries: [], total: 0 })
@@ -39,13 +40,9 @@ watch([search, status, onlyTable], () => open.value && void load())
 
 const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'danger' : 'warning')
 
-function toEditor(sql: string, run: boolean) {
-  const qid = queries.create({ sql })
+function toEditor(sql: string, run: boolean, params?: Record<string, ParamValue> | null) {
   open.value = false
-  void navigateTo({
-    path: `/c/${props.connectionId}/${encodeURIComponent(props.schema)}/q/${qid}`,
-    query: run ? { run: '1' } : undefined,
-  })
+  void queryTabs.openDraft(props.connectionId, props.schema, { sql, params: fieldsFromValues(params) }, run)
 }
 
 async function copy(sql: string) {
@@ -88,8 +85,8 @@ async function copy(sql: string) {
           <pre class="font-data mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words text-xs text-fg">{{ h.sql.trim() }}</pre>
           <p v-if="h.error" class="font-data mt-1 break-words text-xs text-danger">{{ h.error }}</p>
           <div class="mt-1 flex items-center gap-0.5">
-            <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" data-history-rerun @click="toEditor(h.sql, true)" />
-            <UiIconButton icon="lucide:terminal" :label="t('grid.openInEditor')" size="sm" data-history-open @click="toEditor(h.sql, false)" />
+            <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" data-history-rerun @click="toEditor(h.sql, true, h.params)" />
+            <UiIconButton icon="lucide:terminal" :label="t('grid.openInEditor')" size="sm" data-history-open @click="toEditor(h.sql, false, h.params)" />
             <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" @click="copy(h.sql)" />
           </div>
         </li>

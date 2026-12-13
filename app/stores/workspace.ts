@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { usePendingStore } from './pending-changes'
 
-export type WorkspaceTabType = 'table' | 'record' | 'query' | 'erd' | 'notes' | 'routines'
+export type WorkspaceTabType = 'table' | 'record' | 'query' | 'erd' | 'notes' | 'routines' | 'diff'
 
 /** One step of the path walked through relations: `users › #42 Ana › orders (12)`. */
 export interface TrailSegment {
@@ -52,6 +52,7 @@ const ICONS: Record<WorkspaceTabType, string> = {
   erd: 'lucide:network',
   notes: 'lucide:notebook-pen',
   routines: 'lucide:square-function',
+  diff: 'lucide:git-compare',
 }
 export const tabIcon = (type: WorkspaceTabType): string => ICONS[type]
 

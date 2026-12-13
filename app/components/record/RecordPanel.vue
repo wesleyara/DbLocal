@@ -88,6 +88,13 @@ function applyEdit(column: string, value: unknown): void {
 
 const editingField = ref<string | null>(null)
 const valueDialog = ref<{ open: boolean; column: SchemaColumn | null; value: unknown }>({ open: false, column: null, value: null })
+const viewer = ref<{ open: boolean; column: SchemaColumn | null; value: unknown }>({ open: false, column: null, value: null })
+const isJsonField = (column: SchemaColumn): boolean =>
+  (column.kind === 'json' || column.kind === 'array') && shown(column) !== null && shown(column) !== undefined && !isFunctionValue(shown(column))
+/** Read-only JSON fields open in the large viewer (editable ones have the pencil, same dialog). */
+function openViewer(column: SchemaColumn): void {
+  viewer.value = { open: true, column, value: shown(column) }
+}
 const pickerOpen = ref(false)
 const pickerRef = ref<RelationRef | null>(null)
 const pickerTarget = computed(() => schemaStore.tables.find((tb) => tb.name === pickerRef.value?.target) ?? null)
@@ -390,6 +397,17 @@ function onKeydown(event: KeyboardEvent): void {
                 <span v-else-if="isFunctionValue(shown(column))" class="font-data rounded-sm border border-border px-1 text-[11px] italic text-fg-subtle">{{ (shown(column) as { $fn: string }).$fn }}()</span>
                 <span v-else-if="isDefaultValue(shown(column))" class="rounded-sm border border-border px-1 text-[10px] uppercase italic text-fg-subtle">{{ t('edit.default') }}</span>
                 <CellValue v-else class="min-w-0 flex-1" :value="shown(column)" :kind="column.kind" />
+                <button
+                  v-if="isJsonField(column) && !editableColumn(column)"
+                  type="button"
+                  class="hidden size-5 shrink-0 items-center justify-center rounded-sm text-fg-subtle hover:text-accent group-hover/field:flex"
+                  :aria-label="t('json.openViewer')"
+                  :title="t('json.openViewer')"
+                  data-field-view
+                  @click="openViewer(column)"
+                >
+                  <Icon name="lucide:maximize-2" class="size-3" />
+                </button>
                 <template v-if="editableColumn(column) && editingField !== column.name">
                   <button
                     v-if="column.kind !== 'binary'"
@@ -481,6 +499,7 @@ function onKeydown(event: KeyboardEvent): void {
       :value="valueDialog.value"
       @commit="(v) => valueDialog.column && applyEdit(valueDialog.column.name, v)"
     />
+    <ValueDialog v-model:open="viewer.open" :column="viewer.column" :value="viewer.value" readonly />
     <FkPicker
       v-if="pickerTarget"
       v-model:open="pickerOpen"

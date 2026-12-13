@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import * as m001 from './migrations/001_initial'
 import * as m002 from './migrations/002_connection_meta'
 import * as m003 from './migrations/003_saved_query_folder'
+import * as m004 from './migrations/004_history_params'
+import * as m005 from './migrations/005_saved_query_chart'
 
 export interface StoreSchema {
   connections: {
@@ -26,6 +28,8 @@ export interface StoreSchema {
     name: string
     sql: string
     folder: string | null
+    /** JSON `ChartConfig` the result is drawn with, null for a grid. */
+    chart: string | null
     created_at: string
     updated_at: string
   }
@@ -38,6 +42,8 @@ export interface StoreSchema {
     status: string
     error: string | null
     executed_at: string
+    /** JSON object of the `:name` values the statement ran with. */
+    params: string | null
   }
   virtual_relations: {
     id: string
@@ -52,7 +58,7 @@ export interface StoreSchema {
 
 const provider: MigrationProvider = {
   async getMigrations() {
-    return { '001_initial': m001, '002_connection_meta': m002, '003_saved_query_folder': m003 }
+    return { '001_initial': m001, '002_connection_meta': m002, '003_saved_query_folder': m003, '004_history_params': m004, '005_saved_query_chart': m005 }
   },
 }
 

@@ -18,9 +18,19 @@ Tables that have a primary key, or a unique index whose columns are all `NOT NUL
 
 Double-click a cell, or select it and press **Enter** or **F2**. The editor follows the column type: text, number, date and time pickers, a select for enums, a toggle for booleans (click through *true*, *false* and *NULL*). JSON and array values open in a dialog that checks the syntax as you type. **Enter** confirms and moves down, **Tab** confirms and moves right, **Esc** cancels. Invalid input, such as text in a number column, is refused with a message and nothing is changed.
 
-Right-click a cell to **Set NULL** or **Set DEFAULT**, to undo that cell or the whole row, to duplicate or to delete the row. A foreign key cell opens a picker that searches the related table by its display column, with a preview of the record.
+Right-click a cell for its menu, grouped as copy and filter, open and edit (**Set NULL**, **Set DEFAULT**, undo that cell or the whole row), **Generate ▸** (the value functions the column accepts: `uuid()`, `cuid()`, `ulid()`, `nanoid()`, `now()`, ...) and the row (duplicate, delete). Each item shows its shortcut, when it has one. A foreign key cell opens a picker that searches the related table by its display column, with a preview of the record.
 
 A changed cell is tinted, and hovering it shows the value it had before. Setting a cell back to its original value removes the change.
+
+## JSON values {#json}
+
+JSON and array columns open in a large dialog: double-click the cell, press **Enter**, pick **Open viewer** in the cell menu, or click the expand icon that shows when you hover the cell (or the field in the record panel). Drag the bottom-right corner to resize it, or use the full-screen icon.
+
+- **Text** is a code editor: folding, bracket matching and validation as you type. When the JSON is not valid, the error says where (click it to jump there) and **Apply** stays off.
+- **Tree** shows the document as you are writing it, with types in colour. Hover a node to copy its value or its path (`$.items[0].name`). Large arrays and objects list their children 200 at a time.
+- **Format** (⇧⌥F) and **Copy** / **Copy minified** are in the **⋯** menu.
+
+On read-only tables, views, read-only connections and SQL results the same dialog opens without **Apply**: you can read, format and copy.
 
 ## Adding and deleting rows
 
@@ -49,3 +59,14 @@ Invalid records are listed before anything runs; fix the file, or tick **Skip in
 
 > [!NOTE]
 > On Postgres, importing ids into a `serial` or identity column does not move its sequence. Run `SELECT setval(pg_get_serial_sequence('table', 'id'), max(id)) FROM table` afterwards, or new rows will collide with the imported ones.
+
+## Generating fake data {#fake-data}
+
+**Generate data…** (in the **More** menu `⋯` of the toolbar, next to Import; also in a table's right-click menu in the sidebar and in ⌘K) fills an editable table with realistic rows. It is not offered on `prod` or read-only connections.
+
+- The dialog opens with the number of rows (up to 10 000) and a preview of the first 5. **New sample** draws another one.
+- Each column gets a generator guessed from its name and type: `email`, names, `phone`, `url`, cities, `created_at` and other dates, enum values, numbers, booleans, UUIDs, simple JSON. Identity, auto-increment and computed columns are left to the database.
+- Foreign keys only take keys that exist in the parent table (up to 5000 of them are read). A required foreign key whose parent table is empty blocks the run and says so; a one-to-one key uses each parent once.
+- Unique columns stay unique: a repeated value gets a suffix (`-2`) or a step.
+- **Customize columns** changes the generator of a column, the share of NULLs, a fixed value, or **Skip** to let the column default fill it.
+- The rows go in batches of 1000, every batch checked by the server first (nothing is written if one fails), each then written in its own transaction, like Import.

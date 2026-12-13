@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autosuggest, completeFrom } from './sql-autosuggest'
+import { atStatementEnd, autosuggest, completeFrom } from './sql-autosuggest'
 
 describe('completeFrom', () => {
   it('ignores case and matches any whitespace run', () => {
@@ -23,5 +23,27 @@ describe('autosuggest', () => {
     expect(autosuggest('s', history)).toBeNull()
     expect(autosuggest('delete', history)).toBeNull()
     expect(autosuggest('select * from users', history)).toBeNull()
+  })
+})
+
+describe('atStatementEnd', () => {
+  it('is true at the end of the document or before blanks and comments only', () => {
+    expect(atStatementEnd('', 'postgres')).toBe(true)
+    expect(atStatementEnd('  \n\n', 'postgres')).toBe(true)
+    expect(atStatementEnd('\n-- note\n/* x */', 'postgres')).toBe(true)
+    expect(atStatementEnd('\n# note', 'mysql')).toBe(true)
+  })
+
+  it('is true when the next thing is the end of the statement or another statement', () => {
+    expect(atStatementEnd(';', 'postgres')).toBe(true)
+    expect(atStatementEnd('  ;\nselect 2', 'postgres')).toBe(true)
+    expect(atStatementEnd('\n\n;select 2;', 'sqlite')).toBe(true)
+  })
+
+  it('is false when the statement goes on after the cursor', () => {
+    expect(atStatementEnd('\nfrom users\nwhere id = 1;', 'postgres')).toBe(false)
+    expect(atStatementEnd(' id from t', 'mysql')).toBe(false)
+    expect(atStatementEnd("\n'text'", 'postgres')).toBe(false)
+    expect(atStatementEnd('\n-- ; not an end\nfrom t', 'postgres')).toBe(false)
   })
 })

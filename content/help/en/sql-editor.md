@@ -8,7 +8,7 @@ related: [data-grid, editing]
 
 # SQL editor
 
-**New query** in the top bar opens an editor tab bound to the current connection and schema. The text is kept as you type, so a reload loses nothing.
+**New query** in the top bar opens an editor tab bound to the current connection and schema. The text is kept as you type, so a reload loses nothing, and so are the results of the last run: leave the tab and come back and they are still there (they are kept in memory, so a reload clears them).
 
 ![The SQL editor with a result](/help/shots/sql-editor-{theme}.png)
 
@@ -16,8 +16,19 @@ related: [data-grid, editing]
 
 - **⌘/Ctrl+Enter** runs the selection, or the statement under the cursor.
 - **⌘/Ctrl+Shift+Enter** runs the whole script. Each statement gets its own result tab; a failing statement stops the script and the rest are shown as skipped.
+- **Run** runs like ⌘/Ctrl+Enter. The arrow next to it holds **Run all**, **Explain** (and **Explain analyze** on Postgres and MySQL), **Format** and **Alert before run**.
 - **Cancel** stops the statement on the server (`pg_cancel_backend`, `KILL QUERY`; on SQLite it stops between rows).
 - Results show at most the **row limit** (1000 by default) and say *Result truncated* when there was more. The limit and the 30 s timeout are in the settings button.
+
+### Parameters {#parameters}
+
+Write `:name` in the SQL (`where id = :id and created_at > :since`) and a strip of fields appears between the editor and the results, one per parameter, with a small type selector (text, number, date, boolean, null). The first type is guessed from the name (`id` and `*_id` are numbers, `*_at` and `*date*` are dates, `is_*` booleans).
+
+- Values are sent to the database as real parameters (`$1` on Postgres, `?` on MySQL and SQLite), never written into the SQL, so quotes in a value are safe.
+- If a field is empty when you run, the cursor goes to it and nothing runs. An empty text field is an empty string; pick **null** to send NULL.
+- Values are kept with the tab, and the history stores the values each run used: **Run again** fills the fields back.
+- `::type` casts, `:=` assignments and `:name` inside strings or comments are not parameters.
+- The same strip appears in the grid's **Show SQL** bar, and Explain and Export use the values too.
 
 ## Autocomplete and format
 
@@ -31,7 +42,7 @@ After `alter table users ` the snippets fill in the table, and inside `create ta
 
 ### History suggestions {#history-suggestions}
 
-While you type, the rest of the newest query of this connection that starts the same way (from the history of successful runs and the saved queries) shows in grey, like zsh-autosuggestions. <kbd>→</kbd> or <kbd>Tab</kbd> accepts it, <kbd>⌥→</kbd> takes one word, keep typing to ignore it. It only shows at the end of a line. Turn it off in the query settings.
+While you type, the rest of the newest query of this connection that starts the same way (from the history of successful runs and the saved queries) shows in grey, like zsh-autosuggestions. <kbd>→</kbd> accepts it, <kbd>⌥→</kbd> takes one word, keep typing to ignore it. <kbd>Tab</kbd> never accepts it: it indents, as usual. It only shows at the end of the statement, never with more of it on the lines below, so it cannot mix with the text that follows. Turn it off in the query settings.
 
 ## Safety {#safety}
 
@@ -48,7 +59,7 @@ While you type, the rest of the newest query of this connection that starts the 
 
 ### Alert before run {#alert-before-run}
 
-Tick **Alert before run** (in the editor toolbar or in the table's **Show SQL** bar; one setting for both) and every run first lists the statements about to execute, each marked *read*, *write*, *schema* or *unknown* with what it does. Nothing runs until you confirm. On a `prod` connection this confirmation also counts as the production one.
+Tick **Alert before run** (in the menu of the **Run** arrow, in the editor or in the table's **Show SQL** bar, or in **Settings → Safety**; one setting for all) and every run first lists the statements about to execute, each marked *read*, *write*, *schema* or *unknown* with what it does. Nothing runs until you confirm. On a `prod` connection this confirmation also counts as the production one.
 
 The SQL of a table view (**Show SQL**) is written with keywords in upper case, like the editor's autocomplete.
 
@@ -58,9 +69,21 @@ A result can be edited in place, like the table view, when it reads a single tab
 
 Columns of any result can be resized by dragging the edge of their header. The width lasts until the query is run with different SQL.
 
+The header menu (right-click) also sorts, pins, hides and reorders columns of a result; hidden columns can be brought back with **Show all** in the bar above the grid. Sorting applies to the rows already loaded and does not change the SQL.
+
+## Charts {#charts}
+
+When a result has a numeric column, the status bar under it shows **Grid | Chart**. The chart is drawn by DbLocal itself (no external library) and follows the theme.
+
+- **Type**: bars, lines or pie. The first choices are automatic: the first non-numeric column on X, the numeric columns as series, lines when X holds dates.
+- **X** is one column (or the row number). Dates are sorted by time; text keeps the order of the query. Repeated X values are summed, so `select status, count(*) ... group by status` and a raw list both work.
+- **Series**: one or more numeric columns (a pie uses one). Values that are not numbers are left out and the chart says how many.
+- Hover shows the values of a category. The `⋯` of the chart row exports **PNG** or **SVG**, or goes back to the automatic choices.
+- Saving the query keeps the chart: opening the saved query again shows it as a chart after it runs.
+
 ## Saved queries and history
 
-⌘/Ctrl+S saves the query (it asks for a name the first time). The side panel has **Saved** (open, view in full, rename, delete, copy, run) and **History**: every execution with duration, rows and status, searchable and filterable. Clear it any time or choose how many entries to keep. The same history is available from any table: the **History** button next to **Structure** lists it, filtered to that table by default, and can run an entry again in the editor.
+⌘/Ctrl+S saves the query (it asks for a name the first time). A saved query lives in one tab: opening or running it from the side panel goes to the tab that already holds it, or fills the current tab when it is empty, or opens a new tab; saving there updates that query instead of creating another. The side panel opens with the panel icon at the right of the toolbar (it starts closed and remembers how you left it). It has **Saved** (open, view in full, rename, delete, copy, run) and **History**: every execution with duration, rows and status, searchable and filterable. Clear it any time or choose how many entries to keep. The same history is available from any table: the **History** button next to **Structure** lists it, filtered to that table by default, and can run an entry again in the editor.
 
 ## Explain and export
 

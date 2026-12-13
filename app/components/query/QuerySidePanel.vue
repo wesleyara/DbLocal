@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { HistoryPage, SavedQuery } from '#shared/types/saved-queries'
+import type { ParamValue } from '#shared/sql-params'
+import type { ChartConfig } from '#shared/chart'
 
 const props = defineProps<{ connectionId: string; activeSavedId: string | null }>()
 const emit = defineEmits<{
   /** Open in a tab (a saved query keeps its id and name). */
-  open: [payload: { sql: string; savedId?: string; name?: string }]
-  rerun: [sql: string]
+  open: [payload: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null; chart?: ChartConfig | null }]
+  rerun: [payload: { sql: string; savedId?: string; name?: string; params?: Record<string, ParamValue> | null; chart?: ChartConfig | null }]
 }>()
 const { t } = useI18n()
 const { date } = useFormat()
@@ -61,11 +63,11 @@ watch(() => props.connectionId, refresh)
 const clean = (sql: string) => sql.trim().replace(/\n{3,}/g, '\n\n')
 
 /** Full view: the whole statement in a dialog, for what does not fit the narrow panel. */
-const full = ref<{ title: string; sql: string; savedId?: string } | null>(null)
+const full = ref<{ title: string; sql: string; savedId?: string; chart?: ChartConfig | null } | null>(null)
 
 function openFull() {
   if (!full.value) return
-  emit('open', { sql: full.value.sql, savedId: full.value.savedId, name: full.value.savedId ? full.value.title : undefined })
+  emit('open', { sql: full.value.sql, savedId: full.value.savedId, name: full.value.savedId ? full.value.title : undefined, chart: full.value.chart })
   full.value = null
 }
 
@@ -146,7 +148,7 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
           :class="q.id === activeSavedId ? 'border-accent bg-accent-soft' : 'border-border bg-surface'"
           data-saved-query
         >
-          <button type="button" class="block w-full text-left" @click="emit('open', { sql: q.sql, savedId: q.id, name: q.name })">
+          <button type="button" class="block w-full text-left" @click="emit('open', { sql: q.sql, savedId: q.id, name: q.name, chart: q.chart })">
             <span class="block truncate text-sm font-medium text-fg">{{ q.name }}</span>
             <span
               class="font-data mt-0.5 whitespace-pre-wrap break-words text-xs text-fg-muted"
@@ -161,8 +163,8 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
               size="sm"
               @click="toggle(q.id)"
             />
-            <UiIconButton icon="lucide:maximize-2" :label="t('query.viewFull')" size="sm" data-view-full @click="full = { title: q.name, sql: q.sql, savedId: q.id }" />
-            <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', q.sql)" />
+            <UiIconButton icon="lucide:maximize-2" :label="t('query.viewFull')" size="sm" data-view-full @click="full = { title: q.name, sql: q.sql, savedId: q.id, chart: q.chart }" />
+            <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" data-rerun @click="emit('rerun', { sql: q.sql, savedId: q.id, name: q.name, chart: q.chart })" />
             <UiIconButton icon="lucide:pencil" :label="t('query.rename')" size="sm" @click="startRename(q)" />
             <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" @click="copy(q.sql)" />
             <UiIconButton icon="lucide:trash-2" :label="t('common.delete')" size="sm" @click="removeSaved(q)" />
@@ -200,7 +202,7 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
               <span v-if="h.rowCount !== null" class="font-data">{{ t('query.rows', { count: h.rowCount }) }}</span>
               <span class="ml-auto shrink-0">{{ date(h.executedAt) }}</span>
             </div>
-            <button type="button" class="mt-1 block w-full text-left" :title="t('query.openInEditor')" @click="emit('open', { sql: h.sql })">
+            <button type="button" class="mt-1 block w-full text-left" :title="t('query.openInEditor')" @click="emit('open', { sql: h.sql, params: h.params })">
               <span
                 class="font-data whitespace-pre-wrap break-words text-xs text-fg"
                 :class="expanded.has(String(h.id)) ? 'block' : 'line-clamp-3'"
@@ -216,7 +218,7 @@ const statusTone = (s: string) => (s === 'ok' ? 'success' : s === 'error' ? 'dan
                 @click="toggle(String(h.id))"
               />
               <UiIconButton icon="lucide:maximize-2" :label="t('query.viewFull')" size="sm" data-view-full @click="full = { title: date(h.executedAt), sql: h.sql }" />
-              <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', h.sql)" />
+              <UiIconButton icon="lucide:play" :label="t('query.rerun')" size="sm" @click="emit('rerun', { sql: h.sql, params: h.params })" />
               <UiIconButton icon="lucide:copy" :label="t('query.copy')" size="sm" @click="copy(h.sql)" />
             </div>
           </li>

@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely'
 import { parseMysqlJsonPlan, parseMysqlTextPlan, parsePostgresPlan, parseSqlitePlan } from '#shared/explain'
 import { classifyStatement, splitStatements } from '#shared/sql-split'
+import { bindStatements } from './raw-query-service'
 import { DEFAULT_QUERY_TIMEOUT_MS } from '#shared/types/query'
 import type { ExplainRequest, ExplainResponse, PlanNode } from '#shared/types/explain'
 import { getConnection } from '../connections/repository'
@@ -35,6 +36,7 @@ export async function explainQuery(db: Db, connectionId: string, req: ExplainReq
   const statements = splitStatements(req.sql, dialect)
   if (statements.length !== 1) throw new QueryInputError(400, 'EXPLAIN works on exactly one statement')
   const statement = statements[0]!.sql
+  const [bound] = bindStatements(statements, dialect, req.params)
   if (req.analyze) {
     if (dialect === 'sqlite') throw new QueryInputError(400, 'SQLite has no EXPLAIN ANALYZE')
     if (classifyStatement(statement, dialect) !== 'read') {
@@ -44,12 +46,12 @@ export async function explainQuery(db: Db, connectionId: string, req: ExplainReq
 
   const explainSql =
     dialect === 'postgres'
-      ? `EXPLAIN (FORMAT JSON${req.analyze ? ', ANALYZE' : ''}) ${statement}`
+      ? `EXPLAIN (FORMAT JSON${req.analyze ? ', ANALYZE' : ''}) ${bound!.sql}`
       : dialect === 'mysql'
         ? req.analyze
-          ? `EXPLAIN ANALYZE ${statement}`
-          : `EXPLAIN FORMAT=JSON ${statement}`
-        : `EXPLAIN QUERY PLAN ${statement}`
+          ? `EXPLAIN ANALYZE ${bound!.sql}`
+          : `EXPLAIN FORMAT=JSON ${bound!.sql}`
+        : `EXPLAIN QUERY PLAN ${bound!.sql}`
 
   const schema = req.schema || defaultSchemaOf(dialect, connection.defaultSchema, connection.database)
   const driver = await connectionDriver(db, connectionId)
@@ -58,7 +60,7 @@ export async function explainQuery(db: Db, connectionId: string, req: ExplainReq
   const timer = setTimeout(() => void session.cancel(), DEFAULT_QUERY_TIMEOUT_MS)
   let out
   try {
-    out = await session.run(explainSql, 1000)
+    out = await session.run(explainSql, 1000, bound!.values)
   } catch (err) {
     if (err instanceof DriverError) throw err
     throw new DriverError('unknown', err instanceof Error ? err.message : String(err), err)

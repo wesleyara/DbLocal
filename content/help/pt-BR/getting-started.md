@@ -29,7 +29,7 @@ As edições ficam como alterações pendentes até você salvar. **Preview SQL*
 
 ## Encontrar o caminho
 
-- Pressione <kbd>F1</kbd> ou clique em **?** na barra superior para abrir esta ajuda de qualquer lugar.
+- Pressione <kbd>F1</kbd> ou use o menu **?** na barra superior para abrir esta ajuda de qualquer lugar. O mesmo menu tem os atalhos de teclado, o tour guiado e o tema.
 - Pressione <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> no macOS) para a paleta de comandos.
 - Pressione <kbd>?</kbd> para ver os atalhos de teclado.
 

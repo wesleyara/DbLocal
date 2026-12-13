@@ -66,9 +66,9 @@ const pick = <T extends string>(row: Record<string, unknown>, keys: readonly T[]
   Object.fromEntries(keys.map((k) => [k, row[k] ?? null])) as Record<T, unknown>
 
 const CONNECTION_COLUMNS = ['id', 'name', 'dialect', 'config', 'environment', 'color', 'readonly', 'default_schema', 'last_used_at', 'created_at', 'updated_at'] as const
-const SAVED_QUERY_COLUMNS = ['id', 'connection_id', 'name', 'sql', 'folder', 'created_at', 'updated_at'] as const
+const SAVED_QUERY_COLUMNS = ['id', 'connection_id', 'name', 'sql', 'folder', 'created_at', 'updated_at', 'chart'] as const
 const VIRTUAL_COLUMNS = ['id', 'connection_id', 'schema_name', 'definition', 'created_at'] as const
-const HISTORY_COLUMNS = ['connection_id', 'sql', 'duration_ms', 'row_count', 'status', 'error', 'executed_at'] as const
+const HISTORY_COLUMNS = ['connection_id', 'sql', 'duration_ms', 'row_count', 'status', 'error', 'executed_at', 'params'] as const
 
 /**
  * Restores a workspace backup into this store, merging: rows with the same id (connections,
